@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b16" />
   <title>Aether Wing | معركة الفضاء</title>
+  <link rel="manifest" href="manifest.json" />
   <link rel="stylesheet" href="style.css" />
   <script data-goatcounter="https://a7med535-game.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </head>
@@ -156,5 +158,12 @@
   </div>
 
   <script src="game.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/aether-wing/sw.js').catch(() => {});
+      });
+    }
+  </script>
 </body>
 </html>
