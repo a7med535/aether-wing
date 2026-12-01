@@ -55,11 +55,44 @@
 
       <div class="actions">
         <button id="btn-start" class="btn primary">ابدأ المهمة</button>
+        <button id="btn-online" type="button" class="btn secondary">مواجهة أونلاين</button>
         <button id="btn-hangar" class="btn secondary">الحظيرة والتطوير</button>
         <button id="btn-guide" class="btn ghost">دليل القتال</button>
       </div>
     </div>
   </main>
+
+  <section id="screen-online" class="overlay hidden">
+    <div class="card" style="max-width:440px;width:92%;text-align:right;">
+      <h2>مواجهة أونلاين</h2>
+      <p class="sub">أنشئ غرفة أو ادخل بكود الغرفة لتنافس لاعباً آخر لحظة بلحظة.</p>
+
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:13px;margin-bottom:4px;">اسم الطيار</label>
+        <input id="online-name" type="text" maxlength="18" placeholder="مثال: أحمد"
+          style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(10,16,32,0.85);color:#fff;box-sizing:border-box;" />
+      </div>
+
+      <div style="margin-bottom:12px;">
+        <label style="display:block;font-size:13px;margin-bottom:4px;">كود الغرفة</label>
+        <input id="online-code" type="text" maxlength="8" placeholder="اتركه فارغاً لإنشاء كود جديد"
+          style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(10,16,32,0.85);color:#fff;text-transform:uppercase;box-sizing:border-box;" />
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button id="btn-create-room" type="button" class="btn primary" style="flex:1;">إنشاء غرفة</button>
+        <button id="btn-join-room" type="button" class="btn secondary" style="flex:1;">دخول غرفة</button>
+      </div>
+
+      <div id="online-status" style="font-size:12px;min-height:18px;margin-bottom:8px;">
+        الغرفة الحالية: <strong id="online-active-code">-</strong>
+      </div>
+
+      <div id="online-players-list" style="max-height:170px;overflow-y:auto;margin-bottom:12px;"></div>
+
+      <button id="btn-close-online" type="button" class="btn ghost" style="width:100%;">إغلاق</button>
+    </div>
+  </section>
 
   <section id="screen-hangar" class="overlay hidden">
     <div class="card wide-card">
@@ -143,4 +176,28 @@
       </div>
       <div class="actions">
         <button id="btn-retry" class="btn primary">إعادة المهمة</button>
-        <button id="btn-over-hangar" class="btn secondary">تطوير الأسلحة
+        <button id="btn-over-hangar" class="btn secondary">تطوير الأسلحة</button>
+        <button id="btn-over-home" class="btn ghost">الرئيسية</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="touch-pad" class="hidden">
+    <div class="pad-arrows">
+      <button id="pad-left" class="pad-btn">◀</button>
+      <button id="pad-right" class="pad-btn">▶</button>
+    </div>
+    <button id="pad-nova" class="nova-btn" disabled>⚡</button>
+  </div>
+
+  <script src="game.js"></script>
+  <script src="online.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/aether-wing/sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
