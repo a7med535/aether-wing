@@ -12,7 +12,7 @@
   <header id="hud" class="hidden">
     <div class="hud-group">
       <div class="stat-pill"><span>النقاط</span><strong id="ui-score">0</strong></div>
-      <div class="stat-pill"><span>المستوى</span><strong id="ui-level">1</strong></div>
+      <div class="stat-pill"><span>الموجة</span><strong id="ui-wave">1</strong></div>
       <div class="stat-pill coin-pill"><span>العملات</span><strong id="ui-coins">0</strong></div>
     </div>
 
@@ -24,11 +24,20 @@
     </div>
   </header>
 
+  <div id="nova-bar-wrap" class="hidden">
+    <div class="nova-label">طاقة السوبر (NOVA)</div>
+    <div class="nova-track">
+      <div id="nova-fill"></div>
+    </div>
+  </div>
+
+  <div id="banner-toast" class="hidden"></div>
+
   <main id="screen-home" class="overlay">
     <div class="card hero-card">
-      <span class="tag">ARCADE SPACE SHOOTER</span>
+      <span class="tag">SECTOR DEFENSE ARCADE</span>
       <h1>AETHER WING</h1>
-      <p class="lead">اخترق خطوط العدو، اجمع العملات، وطوّر مقاتلتك لمواجهة أساطيل الزعماء.</p>
+      <p class="lead">واجه موجات الغزو، حطّم الكويكبات والزعماء، واشحن مدفع النوفا لتدمير الأساطيل.</p>
 
       <div class="records-row">
         <div class="record-item">
@@ -37,46 +46,56 @@
         </div>
         <div class="record-item">
           <small>رصيد العملات</small>
-          <strong id="home-coins">0</strong>
+          <strong id="home-coins" class="gold">0</strong>
         </div>
       </div>
 
       <div class="actions">
         <button id="btn-start" class="btn primary">ابدأ المهمة</button>
-        <button id="btn-hangar" class="btn secondary">المتجر والتطوير</button>
-        <button id="btn-guide" class="btn ghost">دليل اللعب</button>
+        <button id="btn-hangar" class="btn secondary">الحظيرة والتطوير</button>
+        <button id="btn-guide" class="btn ghost">دليل الطيار</button>
       </div>
     </div>
   </main>
 
   <section id="screen-hangar" class="overlay hidden">
-    <div class="card">
-      <h2>حظيرة التطوير</h2>
-      <p class="sub">رصيدك الحالي: <strong id="hangar-coins" class="gold">0</strong> عملة</p>
+    <div class="card wide-card">
+      <h2>حظيرة المقاتلة</h2>
+      <p class="sub">الرصيد المتاح: <strong id="hangar-coins" class="gold">0</strong> عملة</p>
+
+      <div class="skins-row" id="skins-container"></div>
 
       <div class="upgrade-list">
         <div class="upgrade-row">
           <div>
-            <h4>سرعة الإطلاق</h4>
-            <small>المستوى الحالي: <span id="lvl-fire">1</span> / 5</small>
+            <h4>معدل إطلاق الليزر</h4>
+            <small>المستوى: <span id="lvl-fire">1</span> / 5</small>
           </div>
           <button id="buy-fire" class="btn small primary">ترقية (50)</button>
         </div>
 
         <div class="upgrade-row">
           <div>
-            <h4>قوة الليزر</h4>
-            <small>المستوى الحالي: <span id="lvl-power">1</span> / 5</small>
+            <h4>قوة التدمير والصواريخ</h4>
+            <small>المستوى: <span id="lvl-power">1</span> / 5</small>
           </div>
           <button id="buy-power" class="btn small primary">ترقية (75)</button>
         </div>
 
         <div class="upgrade-row">
           <div>
-            <h4>هيكل إضافي (+1 قلب)</h4>
-            <small>المستوى الحالي: <span id="lvl-hull">1</span> / 3</small>
+            <h4>تدريع الهيكل (+1 قلب)</h4>
+            <small>المستوى: <span id="lvl-hull">1</span> / 3</small>
           </div>
           <button id="buy-hull" class="btn small primary">ترقية (100)</button>
+        </div>
+
+        <div class="upgrade-row">
+          <div>
+            <h4>مفاعل السوبر (Nova)</h4>
+            <small>المستوى: <span id="lvl-nova">1</span> / 4</small>
+          </div>
+          <button id="buy-nova" class="btn small primary">ترقية (80)</button>
         </div>
       </div>
 
@@ -86,12 +105,12 @@
 
   <section id="screen-guide" class="overlay hidden">
     <div class="card">
-      <h2>تعليمات الطيار</h2>
+      <h2>تعليمات القتال</h2>
       <ul class="guide-list">
-        <li><strong>التحكم:</strong> استخدم الأسهم (A / D) أو اسحب بالماوس واللمس لتحريك المقاتلة.</li>
-        <li><strong>الـ Combo:</strong> تدمير الأعداء المتتالي بدون تفويت يضاعف النقاط والعملات.</li>
-        <li><strong>القدرات:</strong> الكرات البنفسجية لليزر الثلاثي، الزرقاء للدرع، والخضراء للإصلاح.</li>
-        <li><strong>الزعماء:</strong> كل 5 مستويات يظهر قائد أسطول يطلق قذائف بلازما — راوغها!</li>
+        <li><strong>الحركة:</strong> الأسهم (A / D) أو السحب بالماوس واللمس في أي مكان بالشاشة.</li>
+        <li><strong>مدفع النوفا (NOVA):</strong> يمتلئ بتدمير الأعداء؛ اضغط <strong>Space</strong> أو زر <strong>⚡</strong> لمسح الشاشة.</li>
+        <li><strong>المفجرون الانتحاريون:</strong> عند ظهور علامة <strong>!</strong> حمراء تحرّك بسرعة لتفادي الاندفاع.</li>
+        <li><strong>الزعماء:</strong> في نهاية كل 4 موجات يظهر قائد أسطول ضخم بهجمات متعددة.</li>
       </ul>
       <button id="btn-guide-back" class="btn primary">فهمت، لنبدأ</button>
     </div>
@@ -99,7 +118,7 @@
 
   <section id="screen-over" class="overlay hidden">
     <div class="card">
-      <span class="tag danger">انتهت المهمة</span>
+      <span class="tag danger">انتهت الجولة</span>
       <h2>تحطمت المقاتلة</h2>
       <div class="records-row">
         <div class="record-item">
@@ -107,20 +126,24 @@
           <strong id="over-score">0</strong>
         </div>
         <div class="record-item">
-          <small>عملات مكتسبة</small>
+          <small>العملات المكتسبة</small>
           <strong id="over-earned" class="gold">+0</strong>
         </div>
       </div>
       <div class="actions">
-        <button id="btn-retry" class="btn primary">إعادة المحاولة</button>
-        <button id="btn-over-home" class="btn secondary">الرئيسية</button>
+        <button id="btn-retry" class="btn primary">إعادة المهمة</button>
+        <button id="btn-over-hangar" class="btn secondary">تطوير المقاتلة</button>
+        <button id="btn-over-home" class="btn ghost">الرئيسية</button>
       </div>
     </div>
   </section>
 
   <div id="touch-pad" class="hidden">
-    <button id="pad-left" class="pad-btn">◀</button>
-    <button id="pad-right" class="pad-btn">▶</button>
+    <div class="pad-arrows">
+      <button id="pad-left" class="pad-btn">◀</button>
+      <button id="pad-right" class="pad-btn">▶</button>
+    </div>
+    <button id="pad-nova" class="nova-btn" disabled>⚡</button>
   </div>
 
   <script src="game.js"></script>
