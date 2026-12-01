@@ -1169,3 +1169,48 @@
   refreshMenus();
   requestAnimationFrame(frame);
 })();
+(() => {
+  const stage = document.getElementById('stage');
+  if (!stage) return;
+  const ctx = stage.getContext('2d');
+  if (!ctx) return;
+
+  function drawOpponent() {
+    const online = window.AetherOnline;
+    if (!online || !online.roomCode || !online.matchStarted || !online.opponent || !online.opponent.is_alive) {
+      requestAnimationFrame(drawOpponent);
+      return;
+    }
+
+    const ox = (online.opponent.x ?? 0.5) * stage.width;
+    const oy = (online.opponent.y ?? 0.82) * stage.height;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // رسم مقاتلة المنافس بلون وردي/برتقالي مميز
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(18, 16);
+    ctx.lineTo(0, 9);
+    ctx.lineTo(-18, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // اسم المنافس فوق طائرته
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe4e6';
+    ctx.fillText(online.opponent.player_name || 'منافس', 0, -30);
+
+    ctx.restore();
+    requestAnimationFrame(drawOpponent);
+  }
+
+  requestAnimationFrame(drawOpponent);
+})();
