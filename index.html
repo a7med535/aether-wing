@@ -143,27 +143,4 @@
       </div>
       <div class="actions">
         <button id="btn-retry" class="btn primary">إعادة المهمة</button>
-        <button id="btn-over-hangar" class="btn secondary">تطوير الأسلحة</button>
-        <button id="btn-over-home" class="btn ghost">الرئيسية</button>
-      </div>
-    </div>
-  </section>
-
-  <div id="touch-pad" class="hidden">
-    <div class="pad-arrows">
-      <button id="pad-left" class="pad-btn">◀</button>
-      <button id="pad-right" class="pad-btn">▶</button>
-    </div>
-    <button id="pad-nova" class="nova-btn" disabled>⚡</button>
-  </div>
-
-  <script src="game.js"></script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/aether-wing/sw.js').catch(() => {});
-      });
-    }
-  </script>
-</body>
-</html>
+        <button id="btn-over-hangar" class="btn secondary">تطوير الأسلحة
