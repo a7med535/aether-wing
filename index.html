@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Aether Wing | معركة الفضاء</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <header id="hud" class="hidden">
+    <div class="hud-group">
+      <div class="stat-pill"><span>النقاط</span><strong id="ui-score">0</strong></div>
+      <div class="stat-pill"><span>المستوى</span><strong id="ui-level">1</strong></div>
+      <div class="stat-pill coin-pill"><span>العملات</span><strong id="ui-coins">0</strong></div>
+    </div>
+
+    <div class="hud-group">
+      <div id="ui-combo" class="combo-badge hidden">x2</div>
+      <div class="stat-pill lives-pill" id="ui-lives">♥♥♥</div>
+      <button id="btn-mute" class="circle-btn" aria-label="Sound">🔊</button>
+      <button id="btn-pause" class="circle-btn" aria-label="Pause">⏸</button>
+    </div>
+  </header>
+
+  <main id="screen-home" class="overlay">
+    <div class="card hero-card">
+      <span class="tag">ARCADE SPACE SHOOTER</span>
+      <h1>AETHER WING</h1>
+      <p class="lead">اخترق خطوط العدو، اجمع العملات، وطوّر مقاتلتك لمواجهة أساطيل الزعماء.</p>
+
+      <div class="records-row">
+        <div class="record-item">
+          <small>أعلى نتيجة</small>
+          <strong id="home-best">0</strong>
+        </div>
+        <div class="record-item">
+          <small>رصيد العملات</small>
+          <strong id="home-coins">0</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btn-start" class="btn primary">ابدأ المهمة</button>
+        <button id="btn-hangar" class="btn secondary">المتجر والتطوير</button>
+        <button id="btn-guide" class="btn ghost">دليل اللعب</button>
+      </div>
+    </div>
+  </main>
+
+  <section id="screen-hangar" class="overlay hidden">
+    <div class="card">
+      <h2>حظيرة التطوير</h2>
+      <p class="sub">رصيدك الحالي: <strong id="hangar-coins" class="gold">0</strong> عملة</p>
+
+      <div class="upgrade-list">
+        <div class="upgrade-row">
+          <div>
+            <h4>سرعة الإطلاق</h4>
+            <small>المستوى الحالي: <span id="lvl-fire">1</span> / 5</small>
+          </div>
+          <button id="buy-fire" class="btn small primary">ترقية (50)</button>
+        </div>
+
+        <div class="upgrade-row">
+          <div>
+            <h4>قوة الليزر</h4>
+            <small>المستوى الحالي: <span id="lvl-power">1</span> / 5</small>
+          </div>
+          <button id="buy-power" class="btn small primary">ترقية (75)</button>
+        </div>
+
+        <div class="upgrade-row">
+          <div>
+            <h4>هيكل إضافي (+1 قلب)</h4>
+            <small>المستوى الحالي: <span id="lvl-hull">1</span> / 3</small>
+          </div>
+          <button id="buy-hull" class="btn small primary">ترقية (100)</button>
+        </div>
+      </div>
+
+      <button id="btn-hangar-back" class="btn secondary">العودة للرئيسية</button>
+    </div>
+  </section>
+
+  <section id="screen-guide" class="overlay hidden">
+    <div class="card">
+      <h2>تعليمات الطيار</h2>
+      <ul class="guide-list">
+        <li><strong>التحكم:</strong> استخدم الأسهم (A / D) أو اسحب بالماوس واللمس لتحريك المقاتلة.</li>
+        <li><strong>الـ Combo:</strong> تدمير الأعداء المتتالي بدون تفويت يضاعف النقاط والعملات.</li>
+        <li><strong>القدرات:</strong> الكرات البنفسجية لليزر الثلاثي، الزرقاء للدرع، والخضراء للإصلاح.</li>
+        <li><strong>الزعماء:</strong> كل 5 مستويات يظهر قائد أسطول يطلق قذائف بلازما — راوغها!</li>
+      </ul>
+      <button id="btn-guide-back" class="btn primary">فهمت، لنبدأ</button>
+    </div>
+  </section>
+
+  <section id="screen-over" class="overlay hidden">
+    <div class="card">
+      <span class="tag danger">انتهت المهمة</span>
+      <h2>تحطمت المقاتلة</h2>
+      <div class="records-row">
+        <div class="record-item">
+          <small>نتيجة الجولة</small>
+          <strong id="over-score">0</strong>
+        </div>
+        <div class="record-item">
+          <small>عملات مكتسبة</small>
+          <strong id="over-earned" class="gold">+0</strong>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-retry" class="btn primary">إعادة المحاولة</button>
+        <button id="btn-over-home" class="btn secondary">الرئيسية</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="touch-pad" class="hidden">
+    <button id="pad-left" class="pad-btn">◀</button>
+    <button id="pad-right" class="pad-btn">▶</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
