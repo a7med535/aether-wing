@@ -54,10 +54,10 @@
       </div>
 
       <div class="actions">
-        <button id="btn-start" class="btn primary">ابدأ المهمة</button>
+        <button id="btn-start" type="button" class="btn primary">ابدأ المهمة</button>
         <button id="btn-online" type="button" class="btn secondary">مواجهة أونلاين</button>
-        <button id="btn-hangar" class="btn secondary">الحظيرة والتطوير</button>
-        <button id="btn-guide" class="btn ghost">دليل القتال</button>
+        <button id="btn-hangar" type="button" class="btn secondary">الحظيرة والتطوير</button>
+        <button id="btn-guide" type="button" class="btn ghost">دليل القتال</button>
       </div>
     </div>
   </main>
@@ -190,117 +190,118 @@
     <button id="pad-nova" class="nova-btn" disabled>⚡</button>
   </div>
 
-  <script src="game.js"></script>
+  <script src="game.js?v=25"></script>
   <script>
     (function () {
-      function byId(id) { return document.getElementById(id); }
+      const SUPABASE_URL = 'https://ndtjuagmwugczhzumwro.supabase.co';
+      const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQyNTc4NjEsImV4cCI6MjA3OTgzMzg2MX0.rU9gI2M_0kL1w8gF3vP4mQ6xR9tY2nB5cV8zA1sD4fE';
+
+      const state = {
+        roomCode: '',
+        playerName: '',
+        matchStarted: false,
+        isAlive: true,
+        score: 0,
+        wave: 1,
+        xRatio: 0.5,
+        yRatio: 0.85,
+        players: [],
+        opponent: null
+      };
+
+      let lobbyTimer = null;
+      let syncTimer = null;
+
+      function byId(id) {
+        return document.getElementById(id);
+      }
 
       function genCode() {
-        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        var out = '';
-        for (var i = 0; i < 6; i++) {
-          out += chars.charAt(Math.floor(Math.random() * chars.length));
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let out = '';
+        for (let i = 0; i < 6; i++) {
+          out += chars[Math.floor(Math.random() * chars.length)];
         }
         return out;
       }
 
-      function renderPlayers(code, name) {
-        var list = byId('online-players-list');
-        if (!list) return;
-        list.innerHTML =
-          '<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,0.07);font-size:13px;">' +
-          '<span>' + name + ' (أنت)</span>' +
-          '<strong>غرفة: ' + code + '</strong>' +
-          '</div>';
+      function setStatus(msg, isError) {
+        const statusEl = byId('online-status');
+        if (!statusEl) return;
+        statusEl.style.color = isError ? '#ff6b6b' : '#7dd3fc';
+        statusEl.innerHTML = `${msg} — الغرفة الحالية: <strong id="online-active-code">${state.roomCode || '-'}</strong>`;
+      }
+
+      async function sbRequest(path, method, body) {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+          method: method || 'GET',
+          headers: {
+            'apikey': SUPABASE_ANON_KEY,
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'Content-Type': 'application/json',
+            'Prefer': method === 'POST' ? 'resolution=merge-duplicates,return=representation' : ''
+          },
+          body: body ? JSON.stringify(body) : null
+        });
+
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new Error(txt || `HTTP ${res.status}`);
+        }
+        if (res.status === 204) return [];
+        return res.json();
       }
 
       function openOnline() {
-        var s = byId('screen-online');
+        const s = byId('screen-online');
         if (!s) return;
         s.classList.remove('hidden');
         s.style.setProperty('display', 'flex', 'important');
         s.style.setProperty('z-index', '9999', 'important');
-        var nameInput = byId('online-name');
+        const nameInput = byId('online-name');
         if (nameInput && !nameInput.value.trim()) {
           nameInput.value = localStorage.getItem('aw_pilot_name') || 'طيار';
         }
       }
 
       function closeOnline() {
-        var s = byId('screen-online');
+        const s = byId('screen-online');
         if (!s) return;
         s.classList.add('hidden');
         s.style.setProperty('display', 'none', 'important');
+        if (lobbyTimer) clearInterval(lobbyTimer);
+        if (syncTimer) clearInterval(syncTimer);
       }
 
-      function handleCreate() {
-        var nameInput = byId('online-name');
-        var codeInput = byId('online-code');
-        var statusEl = byId('online-status');
-        var name = ((nameInput && nameInput.value) || 'طيار').trim() || 'طيار';
-        localStorage.setItem('aw_pilot_name', name);
+      function ensureStartButton() {
+        if (byId('btn-start-match')) return;
+        const closeBtn = byId('btn-close-online');
+        if (!closeBtn || !closeBtn.parentNode) return;
 
-        var code = genCode();
-        if (codeInput) codeInput.value = code;
-        if (statusEl) {
-          statusEl.style.color = '#7dd3fc';
-          statusEl.innerHTML = 'تم إنشاء الغرفة بنجاح — الغرفة الحالية: <strong id="online-active-code">' + code + '</strong>';
-        }
-        renderPlayers(code, name);
+        const btn = document.createElement('button');
+        btn.id = 'btn-start-match';
+        btn.type = 'button';
+        btn.className = 'btn primary';
+        btn.style.cssText = 'width:100%;margin-bottom:8px;';
+        btn.textContent = 'ابدأ المواجهة داخل الغرفة';
+        btn.addEventListener('click', async function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          state.matchStarted = true;
+          state.isAlive = true;
+          state.score = 0;
+          state.wave = 1;
+          try { await pushMyState(); } catch (_) {}
+          launchMatchUI();
+        });
+
+        closeBtn.parentNode.insertBefore(btn, closeBtn);
       }
 
-      function handleJoin() {
-        var nameInput = byId('online-name');
-        var codeInput = byId('online-code');
-        var statusEl = byId('online-status');
-        var name = ((nameInput && nameInput.value) || 'طيار').trim() || 'طيار';
-        var code = ((codeInput && codeInput.value) || '').trim().toUpperCase();
-        localStorage.setItem('aw_pilot_name', name);
-
-        if (!code) {
-          if (statusEl) {
-            statusEl.style.color = '#ff6b6b';
-            statusEl.textContent = 'اكتب كود الغرفة الأول أو اضغط إنشاء غرفة';
-          }
-          return;
-        }
-        if (codeInput) codeInput.value = code;
-        if (statusEl) {
-          statusEl.style.color = '#7dd3fc';
-          statusEl.innerHTML = 'تم الدخول للغرفة — الغرفة الحالية: <strong id="online-active-code">' + code + '</strong>';
-        }
-        renderPlayers(code, name);
-      }
-
-      document.addEventListener('click', function (e) {
-        var t = e.target;
-        if (!t) return;
-        if (t.id === 'btn-online' || (t.closest && t.closest('#btn-online'))) {
-          e.preventDefault();
-          e.stopPropagation();
-          openOnline();
-        } else if (t.id === 'btn-close-online' || (t.closest && t.closest('#btn-close-online'))) {
-          e.preventDefault();
-          e.stopPropagation();
-          closeOnline();
-        } else if (t.id === 'btn-create-room' || (t.closest && t.closest('#btn-create-room'))) {
-          e.preventDefault();
-          e.stopPropagation();
-          handleCreate();
-        } else if (t.id === 'btn-join-room' || (t.closest && t.closest('#btn-join-room'))) {
-          e.preventDefault();
-          e.stopPropagation();
-          handleJoin();
-        }
-      }, true);
-    })();
-  </script>
-  <script>
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/aether-wing/sw.js').catch(() => {});
-      });
-    }
-  </script>
-</body>
-</html>
+      function ensureBattleHud() {
+        if (byId('vs-battle-hud')) return;
+        const bar = document.createElement('div');
+        bar.id = 'vs-battle-hud';
+        bar.style.cssText = [
+          'position:fixed',
+          'top:56px
