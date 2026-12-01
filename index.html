@@ -35,9 +35,9 @@
 
   <main id="screen-home" class="overlay">
     <div class="card hero-card">
-      <span class="tag">SECTOR DEFENSE ARCADE</span>
+      <span class="tag" id="ui-rank">الرتبة: طيار مبتدئ</span>
       <h1>AETHER WING</h1>
-      <p class="lead">واجه موجات الغزو، حطّم الكويكبات والزعماء، واشحن مدفع النوفا لتدمير الأساطيل.</p>
+      <p class="lead">اخترق الأساطيل المدرعة، طوّر أسلحتك ومرافقيك، واهزم قادة القطاعات.</p>
 
       <div class="records-row">
         <div class="record-item">
@@ -53,7 +53,7 @@
       <div class="actions">
         <button id="btn-start" class="btn primary">ابدأ المهمة</button>
         <button id="btn-hangar" class="btn secondary">الحظيرة والتطوير</button>
-        <button id="btn-guide" class="btn ghost">دليل الطيار</button>
+        <button id="btn-guide" class="btn ghost">دليل القتال</button>
       </div>
     </div>
   </main>
@@ -69,31 +69,39 @@
         <div class="upgrade-row">
           <div>
             <h4>معدل إطلاق الليزر</h4>
-            <small>المستوى: <span id="lvl-fire">1</span> / 5</small>
+            <small>المستوى: <span id="lvl-fire">1</span> / 15</small>
           </div>
           <button id="buy-fire" class="btn small primary">ترقية (50)</button>
         </div>
 
         <div class="upgrade-row">
           <div>
-            <h4>قوة التدمير والصواريخ</h4>
-            <small>المستوى: <span id="lvl-power">1</span> / 5</small>
+            <h4>قوة الاختراق والضرر</h4>
+            <small>المستوى: <span id="lvl-power">1</span> / 15</small>
           </div>
           <button id="buy-power" class="btn small primary">ترقية (75)</button>
         </div>
 
         <div class="upgrade-row">
           <div>
+            <h4>الطائرات المرافقة (Drones)</h4>
+            <small>العدد الحالي: <span id="lvl-drones">0</span> / 4</small>
+          </div>
+          <button id="buy-drones" class="btn small primary">شراء (150)</button>
+        </div>
+
+        <div class="upgrade-row">
+          <div>
             <h4>تدريع الهيكل (+1 قلب)</h4>
-            <small>المستوى: <span id="lvl-hull">1</span> / 3</small>
+            <small>المستوى: <span id="lvl-hull">1</span> / 8</small>
           </div>
           <button id="buy-hull" class="btn small primary">ترقية (100)</button>
         </div>
 
         <div class="upgrade-row">
           <div>
-            <h4>مفاعل السوبر (Nova)</h4>
-            <small>المستوى: <span id="lvl-nova">1</span> / 4</small>
+            <h4>مفاعل النوفا (Nova)</h4>
+            <small>المستوى: <span id="lvl-nova">1</span> / 10</small>
           </div>
           <button id="buy-nova" class="btn small primary">ترقية (80)</button>
         </div>
@@ -105,12 +113,12 @@
 
   <section id="screen-guide" class="overlay hidden">
     <div class="card">
-      <h2>تعليمات القتال</h2>
+      <h2>تكتيكات القتال</h2>
       <ul class="guide-list">
-        <li><strong>الحركة:</strong> الأسهم (A / D) أو السحب بالماوس واللمس في أي مكان بالشاشة.</li>
-        <li><strong>مدفع النوفا (NOVA):</strong> يمتلئ بتدمير الأعداء؛ اضغط <strong>Space</strong> أو زر <strong>⚡</strong> لمسح الشاشة.</li>
-        <li><strong>المفجرون الانتحاريون:</strong> عند ظهور علامة <strong>!</strong> حمراء تحرّك بسرعة لتفادي الاندفاع.</li>
-        <li><strong>الزعماء:</strong> في نهاية كل 4 موجات يظهر قائد أسطول ضخم بهجمات متعددة.</li>
+        <li><strong>السفن المدرعة:</strong> كل سفينة لها شريط صحة فوقها؛ طوّر قوة الاختراق والمرافقين لتدميرها أسرع.</li>
+        <li><strong>مدفع النوفا (NOVA):</strong> يمتلئ بالقتال؛ اضغط <strong>Space</strong> أو زر <strong>⚡</strong> لإطلاق موجة مدمرة.</li>
+        <li><strong>ليزر الزعيم:</strong> عند ظهور خط تحذير أحمر عمودي تحت الزعيم، ابتعد فوراً عن مساره!</li>
+        <li><strong>الطائرات المرافقة:</strong> تطير في تشكيل حول مقاتلتك (حتى 4 طائرات) وتطلق نيراناً إضافية.</li>
       </ul>
       <button id="btn-guide-back" class="btn primary">فهمت، لنبدأ</button>
     </div>
@@ -132,7 +140,7 @@
       </div>
       <div class="actions">
         <button id="btn-retry" class="btn primary">إعادة المهمة</button>
-        <button id="btn-over-hangar" class="btn secondary">تطوير المقاتلة</button>
+        <button id="btn-over-hangar" class="btn secondary">تطوير الأسلحة</button>
         <button id="btn-over-home" class="btn ghost">الرئيسية</button>
       </div>
     </div>

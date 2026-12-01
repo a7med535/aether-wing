@@ -79,10 +79,42 @@
   let width = 0;
   let height = 0;
 
+  const state = {
+    active: false,
+    paused: false,
+    score: 0,
+    runCoins: 0,
+    wave: 1,
+    waveKills: 0,
+    waveTarget: 8,
+    lives: 3,
+    maxLives: 3,
+    combo: 0,
+    comboTimer: 0,
+    novaCharge: 0,
+    novaWaveRadius: 0,
+    shake: 0,
+    toastTimer: 0
+  };
+
+  const ship = {
+    x: 0,
+    y: 0,
+    radius: 25,
+    speed: 480,
+    fireCooldown: 0,
+    droneCooldown: 0,
+    tripleTimer: 0,
+    shieldTimer: 0
+  };
+
   function fitScreen() {
     width = canvas.width = window.innerWidth || 800;
     height = canvas.height = window.innerHeight || 600;
-    if (ship.x === 0 || ship.x > width) ship.x = width * 0.5;
+    ship.y = height * 0.82;
+    if (ship.x <= 0 || ship.x > width) {
+      ship.x = width * 0.5;
+    }
   }
 
   class SoundEngine {
@@ -144,35 +176,6 @@
 
   const sfx = new SoundEngine();
 
-  const state = {
-    active: false,
-    paused: false,
-    score: 0,
-    runCoins: 0,
-    wave: 1,
-    waveKills: 0,
-    waveTarget: 8,
-    lives: 3,
-    maxLives: 3,
-    combo: 0,
-    comboTimer: 0,
-    novaCharge: 0,
-    novaWaveRadius: 0,
-    shake: 0,
-    toastTimer: 0
-  };
-
-  const ship = {
-    x: 0,
-    y: 0,
-    radius: 25,
-    speed: 480,
-    fireCooldown: 0,
-    droneCooldown: 0,
-    tripleTimer: 0,
-    shieldTimer: 0
-  };
-
   const input = {
     keys: new Set(),
     pointerDown: false
@@ -189,7 +192,6 @@
   let floaters = [];
   let boss = null;
 
-  // حساب معامل القوة بناءً على الموجة ومستوى ترقيات اللاعب معاً
   function getDifficultyFactor() {
     const u = saveData.upgrades;
     const gearScore = (u.power - 1) * 0.42 + (u.fire - 1) * 0.28 + u.drones * 0.55;
@@ -249,7 +251,7 @@
     return {
       kind,
       x: 45 + Math.random() * Math.max(40, width - 90),
-      y: -35 - Math.random() * 240,
+      y: -15 - Math.random() * 110,
       r: table.rad,
       hp: table.hp,
       maxHp: table.hp,
@@ -273,7 +275,7 @@
     });
     return {
       x: 35 + Math.random() * Math.max(40, width - 70),
-      y: -45 - Math.random() * 300,
+      y: -30 - Math.random() * 140,
       r: rad,
       hp,
       maxHp: hp,
@@ -469,7 +471,7 @@
     state.shake = 0;
 
     ship.x = width * 0.5;
-    ship.y = height - 92;
+    ship.y = height * 0.82;
     ship.fireCooldown = 0;
     ship.droneCooldown = 0;
     ship.tripleTimer = 0;
@@ -569,7 +571,7 @@
       }
     }
 
-    ship.y = height - 92;
+    ship.y = height * 0.82;
     if (ship.tripleTimer > 0) ship.tripleTimer -= dt;
     if (ship.shieldTimer > 0) ship.shieldTimer -= dt;
     if (state.shake > 0) state.shake = Math.max(0, state.shake - 48 * dt);
