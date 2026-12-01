@@ -84,7 +84,7 @@
         <button id="btn-join-room" type="button" class="btn secondary" style="flex:1;">دخول غرفة</button>
       </div>
 
-      <div id="online-status" style="font-size:12px;min-height:18px;margin-bottom:8px;">
+      <div id="online-status" style="font-size:12px;min-height:18px;margin-bottom:8px;color:#9ee7ff;">
         الغرفة الحالية: <strong id="online-active-code">-</strong>
       </div>
 
@@ -191,62 +191,106 @@
   </div>
 
   <script src="game.js"></script>
-  <script src="online.js"></script>
   <script>
     (function () {
-      function showOnlineModal() {
-        var existing = document.getElementById('aw-forced-online');
-        if (existing) {
-          existing.style.display = 'flex';
+      function byId(id) { return document.getElementById(id); }
+
+      function genCode() {
+        var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        var out = '';
+        for (var i = 0; i < 6; i++) {
+          out += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return out;
+      }
+
+      function renderPlayers(code, name) {
+        var list = byId('online-players-list');
+        if (!list) return;
+        list.innerHTML =
+          '<div style="display:flex;justify-content:space-between;padding:7px 10px;border-radius:8px;background:rgba(255,255,255,0.07);font-size:13px;">' +
+          '<span>' + name + ' (أنت)</span>' +
+          '<strong>غرفة: ' + code + '</strong>' +
+          '</div>';
+      }
+
+      function openOnline() {
+        var s = byId('screen-online');
+        if (!s) return;
+        s.classList.remove('hidden');
+        s.style.setProperty('display', 'flex', 'important');
+        s.style.setProperty('z-index', '9999', 'important');
+        var nameInput = byId('online-name');
+        if (nameInput && !nameInput.value.trim()) {
+          nameInput.value = localStorage.getItem('aw_pilot_name') || 'طيار';
+        }
+      }
+
+      function closeOnline() {
+        var s = byId('screen-online');
+        if (!s) return;
+        s.classList.add('hidden');
+        s.style.setProperty('display', 'none', 'important');
+      }
+
+      function handleCreate() {
+        var nameInput = byId('online-name');
+        var codeInput = byId('online-code');
+        var statusEl = byId('online-status');
+        var name = ((nameInput && nameInput.value) || 'طيار').trim() || 'طيار';
+        localStorage.setItem('aw_pilot_name', name);
+
+        var code = genCode();
+        if (codeInput) codeInput.value = code;
+        if (statusEl) {
+          statusEl.style.color = '#7dd3fc';
+          statusEl.innerHTML = 'تم إنشاء الغرفة بنجاح — الغرفة الحالية: <strong id="online-active-code">' + code + '</strong>';
+        }
+        renderPlayers(code, name);
+      }
+
+      function handleJoin() {
+        var nameInput = byId('online-name');
+        var codeInput = byId('online-code');
+        var statusEl = byId('online-status');
+        var name = ((nameInput && nameInput.value) || 'طيار').trim() || 'طيار';
+        var code = ((codeInput && codeInput.value) || '').trim().toUpperCase();
+        localStorage.setItem('aw_pilot_name', name);
+
+        if (!code) {
+          if (statusEl) {
+            statusEl.style.color = '#ff6b6b';
+            statusEl.textContent = 'اكتب كود الغرفة الأول أو اضغط إنشاء غرفة';
+          }
           return;
         }
-        var modal = document.createElement('div');
-        modal.id = 'aw-forced-online';
-        modal.style.cssText = 'position:fixed;inset:0;background:rgba(4,8,18,0.92);display:flex;align-items:center;justify-content:center;z-index:2147483647;font-family:sans-serif;color:#fff;padding:16px;';
-        modal.innerHTML = `
-          <div style="background:#0d1528;border:1px solid rgba(120,180,255,0.35);border-radius:16px;padding:22px;max-width:420px;width:100%;text-align:right;box-shadow:0 20px 50px rgba(0,0,0,0.7);">
-            <h2 style="margin:0 0 8px;font-size:22px;">مواجهة أونلاين</h2>
-            <p style="margin:0 0 14px;font-size:13px;opacity:0.8;">أنشئ كود غرفة أو أدخل كود غرفة للبدء.</p>
-            <label style="display:block;font-size:13px;margin-bottom:4px;">اسم الطيار</label>
-            <input id="aw-p-name" type="text" value="طيار" style="width:100%;padding:10px;margin-bottom:12px;border-radius:10px;border:1px solid #334;background:#070c18;color:#fff;box-sizing:border-box;" />
-            <label style="display:block;font-size:13px;margin-bottom:4px;">كود الغرفة</label>
-            <input id="aw-p-code" type="text" placeholder="مثال: AB12CD" style="width:100%;padding:10px;margin-bottom:14px;border-radius:10px;border:1px solid #334;background:#070c18;color:#fff;text-transform:uppercase;box-sizing:border-box;" />
-            <div style="display:flex;gap:8px;margin-bottom:12px;">
-              <button id="aw-btn-create" type="button" style="flex:1;padding:10px;border-radius:10px;border:none;background:#2563eb;color:#fff;font-weight:bold;cursor:pointer;">إنشاء غرفة</button>
-              <button id="aw-btn-join" type="button" style="flex:1;padding:10px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#fff;font-weight:bold;cursor:pointer;">دخول غرفة</button>
-            </div>
-            <div id="aw-p-status" style="font-size:13px;color:#7dd3fc;min-height:20px;margin-bottom:12px;">جاهز</div>
-            <button id="aw-btn-close" type="button" style="width:100%;padding:9px;border-radius:10px;border:1px solid #334155;background:transparent;color:#cbd5e1;cursor:pointer;">إغلاق</button>
-          </div>
-        `;
-        document.body.appendChild(modal);
-
-        document.getElementById('aw-btn-close').onclick = function () {
-          modal.style.display = 'none';
-        };
-        document.getElementById('aw-btn-create').onclick = function () {
-          var code = Math.random().toString(36).substring(2, 8).toUpperCase();
-          document.getElementById('aw-p-code').value = code;
-          document.getElementById('aw-p-status').textContent = 'تم إنشاء الغرفة بكود: ' + code;
-        };
-        document.getElementById('aw-btn-join').onclick = function () {
-          var code = document.getElementById('aw-p-code').value.trim().toUpperCase();
-          var name = document.getElementById('aw-p-name').value.trim() || 'طيار';
-          if (!code) {
-            document.getElementById('aw-p-status').textContent = 'اكتب كود الغرفة الأول أو اضغط إنشاء غرفة';
-            return;
-          }
-          document.getElementById('aw-p-status').textContent = 'دخل ' + name + ' إلى الغرفة: ' + code;
-        };
+        if (codeInput) codeInput.value = code;
+        if (statusEl) {
+          statusEl.style.color = '#7dd3fc';
+          statusEl.innerHTML = 'تم الدخول للغرفة — الغرفة الحالية: <strong id="online-active-code">' + code + '</strong>';
+        }
+        renderPlayers(code, name);
       }
 
       document.addEventListener('click', function (e) {
-        var el = e.target;
-        var text = (el && el.textContent) ? el.textContent.trim() : '';
-        if ((el && (el.id === 'btn-online' || (el.closest && el.closest('#btn-online')))) || text.indexOf('مواجهة أونلاين') !== -1) {
+        var t = e.target;
+        if (!t) return;
+        if (t.id === 'btn-online' || (t.closest && t.closest('#btn-online'))) {
           e.preventDefault();
           e.stopPropagation();
-          showOnlineModal();
+          openOnline();
+        } else if (t.id === 'btn-close-online' || (t.closest && t.closest('#btn-close-online'))) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeOnline();
+        } else if (t.id === 'btn-create-room' || (t.closest && t.closest('#btn-create-room'))) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleCreate();
+        } else if (t.id === 'btn-join-room' || (t.closest && t.closest('#btn-join-room'))) {
+          e.preventDefault();
+          e.stopPropagation();
+          handleJoin();
         }
       }, true);
     })();
