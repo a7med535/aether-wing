@@ -2,7 +2,7 @@
   const canvas = document.getElementById('stage');
   const ctx = canvas.getContext('2d');
 
-  const STORAGE_KEY = 'aether_wing_save_v2';
+  const STORAGE_KEY = 'aether_wing_save_v3';
   const SKINS = [
     { id: 'cyan', name: 'السماوي', body: '#38bdf8', wing: '#0284c7', cost: 0 },
     { id: 'crimson', name: 'الناري', body: '#fb7185', wing: '#e11d48', cost: 120 },
@@ -10,12 +10,14 @@
     { id: 'royal', name: 'الملكي', body: '#fbbf24', wing: '#d97706', cost: 350 }
   ];
 
+  const LIMITS = { fire: 15, power: 15, drones: 4, hull: 8, nova: 10 };
+
   const defaultSave = {
     bestScore: 0,
     coins: 0,
     selectedSkin: 'cyan',
     unlockedSkins: ['cyan'],
-    upgrades: { fire: 1, power: 1, hull: 1, nova: 1 }
+    upgrades: { fire: 1, power: 1, drones: 0, hull: 1, nova: 1 }
   };
 
   let saveData = loadSave();
@@ -31,10 +33,11 @@
         selectedSkin: SKINS.some(s => s.id === p.selectedSkin) ? p.selectedSkin : 'cyan',
         unlockedSkins: Array.isArray(p.unlockedSkins) ? p.unlockedSkins : ['cyan'],
         upgrades: {
-          fire: Math.min(5, Math.max(1, Number(p.upgrades?.fire) || 1)),
-          power: Math.min(5, Math.max(1, Number(p.upgrades?.power) || 1)),
-          hull: Math.min(3, Math.max(1, Number(p.upgrades?.hull) || 1)),
-          nova: Math.min(4, Math.max(1, Number(p.upgrades?.nova) || 1))
+          fire: Math.min(LIMITS.fire, Math.max(1, Number(p.upgrades?.fire) || 1)),
+          power: Math.min(LIMITS.power, Math.max(1, Number(p.upgrades?.power) || 1)),
+          drones: Math.min(LIMITS.drones, Math.max(0, Number(p.upgrades?.drones) || 0)),
+          hull: Math.min(LIMITS.hull, Math.max(1, Number(p.upgrades?.hull) || 1)),
+          nova: Math.min(LIMITS.nova, Math.max(1, Number(p.upgrades?.nova) || 1))
         }
       };
     } catch {
@@ -51,6 +54,7 @@
     novaWrap: document.getElementById('nova-bar-wrap'),
     novaFill: document.getElementById('nova-fill'),
     toast: document.getElementById('banner-toast'),
+    rank: document.getElementById('ui-rank'),
     score: document.getElementById('ui-score'),
     wave: document.getElementById('ui-wave'),
     coins: document.getElementById('ui-coins'),
@@ -130,7 +134,8 @@
       }, 280);
     }
 
-    shoot() { this.tone(880, 210, 0.07, 0.08, 'triangle'); }
+    shoot() { this.tone(880, 210, 0.06, 0.07, 'triangle'); }
+    hit() { this.tone(320, 160, 0.05, 0.09, 'square'); }
     boom() { this.tone(155, 32, 0.24, 0.24, 'sawtooth'); }
     pickup() { this.tone(440, 1120, 0.2, 0.15, 'sine'); }
     coin() { this.tone(980, 1340, 0.08, 0.09, 'sine'); }
@@ -146,8 +151,9 @@
     runCoins: 0,
     wave: 1,
     waveKills: 0,
-    waveTarget: 10,
+    waveTarget: 8,
     lives: 3,
+    maxLives: 3,
     combo: 0,
     comboTimer: 0,
     novaCharge: 0,
@@ -162,6 +168,7 @@
     radius: 25,
     speed: 480,
     fireCooldown: 0,
+    droneCooldown: 0,
     tripleTimer: 0,
     shieldTimer: 0
   };
@@ -181,6 +188,22 @@
   let sparks = [];
   let floaters = [];
   let boss = null;
+
+  // حساب معامل القوة بناءً على الموجة ومستوى ترقيات اللاعب معاً
+  function getDifficultyFactor() {
+    const u = saveData.upgrades;
+    const gearScore = (u.power - 1) * 0.42 + (u.fire - 1) * 0.28 + u.drones * 0.55;
+    const waveScore = (state.wave - 1) * 0.55 + Math.pow(state.wave - 1, 1.35) * 0.18;
+    return 1 + waveScore + gearScore;
+  }
+
+  function getDroneOffsets(count) {
+    if (count === 1) return [{ x: -38, y: 0 }];
+    if (count === 2) return [{ x: -38, y: 0 }, { x: 38, y: 0 }];
+    if (count === 3) return [{ x: -38, y: 0 }, { x: 38, y: 0 }, { x: -64, y: 12 }];
+    if (count >= 4) return [{ x: -38, y: 0 }, { x: 38, y: 0 }, { x: -64, y: 12 }, { x: 64, y: 12 }];
+    return [];
+  }
 
   function initBackdrop() {
     stars = Array.from({ length: 75 }, () => ({
@@ -207,15 +230,20 @@
   function createEnemy() {
     const r = Math.random();
     let kind = 'scout';
-    if (r > 0.8 && state.wave >= 2) kind = 'bomber';
-    else if (r > 0.62 && state.wave >= 2) kind = 'sniper';
-    else if (r > 0.42) kind = 'interceptor';
+    if (r > 0.78 && (state.wave >= 2 || saveData.upgrades.power >= 3)) kind = 'dreadnought';
+    else if (r > 0.60 && state.wave >= 2) kind = 'bomber';
+    else if (r > 0.40) kind = 'sniper';
+    else if (r > 0.20) kind = 'interceptor';
+
+    const scale = getDifficultyFactor();
+    const speedBonus = Math.min(180, (state.wave - 1) * 14 + saveData.upgrades.fire * 4);
 
     const table = {
-      scout: { rad: 18, hp: 1, spd: 165 + state.wave * 12, pts: 10, color: '#f43f5e' },
-      interceptor: { rad: 16, hp: 1, spd: 235 + state.wave * 15, pts: 20, color: '#fbbf24' },
-      sniper: { rad: 22, hp: 2 + Math.floor(state.wave / 3), spd: 115 + state.wave * 8, pts: 35, color: '#a855f7' },
-      bomber: { rad: 20, hp: 2, spd: 140, pts: 40, color: '#fb923c' }
+      scout: { rad: 19, hp: Math.ceil(3.5 * scale), spd: 155 + speedBonus, pts: 15, color: '#f43f5e' },
+      interceptor: { rad: 17, hp: Math.ceil(3 * scale), spd: 225 + speedBonus, pts: 25, color: '#fbbf24' },
+      sniper: { rad: 22, hp: Math.ceil(6 * scale), spd: 115 + speedBonus * 0.6, pts: 40, color: '#a855f7' },
+      bomber: { rad: 20, hp: Math.ceil(5 * scale), spd: 145 + speedBonus * 0.5, pts: 45, color: '#fb923c' },
+      dreadnought: { rad: 28, hp: Math.ceil(12 * scale), spd: 95 + speedBonus * 0.4, pts: 80, color: '#ec4899' }
     }[kind];
 
     return {
@@ -228,14 +256,16 @@
       speed: table.spd,
       pts: table.pts,
       color: table.color,
+      flash: 0,
       phase: Math.random() * Math.PI * 2,
-      timer: 1.0 + Math.random() * 1.2,
+      timer: Math.max(0.75, 1.8 - state.wave * 0.08),
       locking: false
     };
   }
 
   function createAsteroid() {
-    const rad = 22 + Math.random() * 14;
+    const rad = 24 + Math.random() * 14;
+    const hp = Math.ceil(6 * getDifficultyFactor());
     const verts = Array.from({ length: 8 }, (_, i) => {
       const ang = (i / 8) * Math.PI * 2;
       const dist = rad * (0.78 + Math.random() * 0.32);
@@ -245,28 +275,34 @@
       x: 35 + Math.random() * Math.max(40, width - 70),
       y: -45 - Math.random() * 300,
       r: rad,
-      hp: 3,
-      vy: 110 + Math.random() * 70,
+      hp,
+      maxHp: hp,
+      vy: 105 + Math.random() * 75 + state.wave * 6,
       rot: 0,
-      vrot: (Math.random() - 0.5) * 2.5,
+      vrot: (Math.random() - 0.5) * 2.2,
+      flash: 0,
       verts
     };
   }
 
   function spawnBoss() {
-    const hp = 55 + state.wave * 18;
+    const scale = getDifficultyFactor();
+    const hp = Math.ceil(190 * scale);
     boss = {
       x: width * 0.5,
       y: 120,
-      w: 146,
-      h: 66,
+      w: 162,
+      h: 72,
       hp,
       maxHp: hp,
-      vx: 165 + state.wave * 6,
-      shotTimer: 1.1,
+      vx: Math.min(340, 175 + state.wave * 10),
+      shotTimer: 1.0,
+      laserState: 'idle',
+      laserTimer: 3.0,
+      laserX: width * 0.5,
       pattern: 0
     };
-    showToast('⚠️ تحذير: قائد الأسطول!');
+    showToast('⚠️ تحذير: مدرعة قائد الأسطول!');
   }
 
   function burst(x, y, color, count = 14) {
@@ -284,7 +320,7 @@
   }
 
   function dropLoot(x, y, guaranteedCoin = false) {
-    if (guaranteedCoin || Math.random() < 0.48) {
+    if (guaranteedCoin || Math.random() < 0.54) {
       drops.push({ x, y, vy: 150, type: 'coin', r: 11, color: '#fbbf24' });
     }
     if (Math.random() < 0.15) {
@@ -304,12 +340,18 @@
     syncHud();
 
     enemyShots = [];
+    const novaDmg = Math.ceil((22 + saveData.upgrades.power * 8) * (1 + (state.wave - 1) * 0.25));
+
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
-      burst(e.x, e.y, e.color, 18);
-      state.score += e.pts;
-      state.runCoins += 3;
-      enemies[i] = createEnemy();
+      e.hp -= novaDmg;
+      e.flash = 0.15;
+      if (e.hp <= 0) {
+        burst(e.x, e.y, e.color, 18);
+        state.score += e.pts;
+        state.runCoins += 4;
+        enemies[i] = createEnemy();
+      }
     }
     for (let i = asteroids.length - 1; i >= 0; i--) {
       const a = asteroids[i];
@@ -317,10 +359,18 @@
       asteroids.splice(i, 1);
     }
     if (boss) {
-      boss.hp -= 35 + saveData.upgrades.power * 10;
+      boss.hp -= novaDmg * 1.6;
       burst(boss.x, boss.y, '#c084fc', 30);
     }
     addFloater(ship.x, ship.y - 50, 'NOVA BLAST!', '#c084fc');
+  }
+
+  function getRankTitle(best) {
+    if (best >= 8000) return 'الرتبة: مارشال المجرة ★';
+    if (best >= 4000) return 'الرتبة: قائد أسطول';
+    if (best >= 1500) return 'الرتبة: نقيب فضائي';
+    if (best >= 500) return 'الرتبة: ملازم مقاتل';
+    return 'الرتبة: طيار مبتدئ';
   }
 
   function renderSkins() {
@@ -354,6 +404,7 @@
   }
 
   function refreshMenus() {
+    dom.rank.textContent = getRankTitle(saveData.bestScore);
     dom.homeBest.textContent = saveData.bestScore;
     dom.homeCoins.textContent = saveData.coins;
     dom.hangarCoins.textContent = saveData.coins;
@@ -362,19 +413,21 @@
     const u = saveData.upgrades;
     document.getElementById('lvl-fire').textContent = u.fire;
     document.getElementById('lvl-power').textContent = u.power;
+    document.getElementById('lvl-drones').textContent = u.drones;
     document.getElementById('lvl-hull').textContent = u.hull;
     document.getElementById('lvl-nova').textContent = u.nova;
 
     const specs = [
-      { id: 'buy-fire', cur: u.fire, max: 5, cost: u.fire * 50 },
-      { id: 'buy-power', cur: u.power, max: 5, cost: u.power * 75 },
-      { id: 'buy-hull', cur: u.hull, max: 3, cost: u.hull * 100 },
-      { id: 'buy-nova', cur: u.nova, max: 4, cost: u.nova * 80 }
+      { id: 'buy-fire', cur: u.fire, max: LIMITS.fire, cost: u.fire * 50, label: 'ترقية' },
+      { id: 'buy-power', cur: u.power, max: LIMITS.power, cost: u.power * 75, label: 'ترقية' },
+      { id: 'buy-drones', cur: u.drones, max: LIMITS.drones, cost: (u.drones + 1) * 150, label: 'شراء' },
+      { id: 'buy-hull', cur: u.hull, max: LIMITS.hull, cost: u.hull * 100, label: 'ترقية' },
+      { id: 'buy-nova', cur: u.nova, max: LIMITS.nova, cost: u.nova * 80, label: 'ترقية' }
     ];
 
     for (const s of specs) {
       const btn = document.getElementById(s.id);
-      btn.textContent = s.cur >= s.max ? 'الحد الأقصى' : `ترقية (${s.cost})`;
+      btn.textContent = s.cur >= s.max ? 'الحد الأقصى' : `${s.label} (${s.cost})`;
       btn.disabled = s.cur >= s.max || saveData.coins < s.cost;
     }
   }
@@ -383,7 +436,7 @@
     dom.score.textContent = state.score;
     dom.wave.textContent = state.wave;
     dom.coins.textContent = saveData.coins + state.runCoins;
-    dom.lives.textContent = '♥'.repeat(Math.max(0, state.lives));
+    dom.lives.textContent = state.lives > 5 ? `♥×${state.lives}` : '♥'.repeat(Math.max(0, state.lives));
 
     const pct = Math.min(100, Math.floor(state.novaCharge));
     dom.novaFill.style.width = `${pct}%`;
@@ -406,8 +459,9 @@
     state.runCoins = 0;
     state.wave = 1;
     state.waveKills = 0;
-    state.waveTarget = 10;
-    state.lives = 2 + saveData.upgrades.hull;
+    state.waveTarget = 8;
+    state.maxLives = 2 + saveData.upgrades.hull;
+    state.lives = state.maxLives;
     state.combo = 0;
     state.comboTimer = 0;
     state.novaCharge = 25;
@@ -417,6 +471,7 @@
     ship.x = width * 0.5;
     ship.y = height - 92;
     ship.fireCooldown = 0;
+    ship.droneCooldown = 0;
     ship.tripleTimer = 0;
     ship.shieldTimer = 2.0;
 
@@ -427,7 +482,9 @@
     sparks = [];
     floaters = [];
     boss = null;
-    enemies = Array.from({ length: 5 }, () => createEnemy());
+
+    const initialFleet = Math.min(8, 5 + Math.floor((saveData.upgrades.power + saveData.upgrades.fire) / 8));
+    enemies = Array.from({ length: initialFleet }, () => createEnemy());
 
     dom.home.classList.add('hidden');
     dom.hangar.classList.add('hidden');
@@ -437,7 +494,7 @@
     dom.novaWrap.classList.remove('hidden');
     dom.touchPad.classList.remove('hidden');
     dom.btnPause.textContent = '⏸';
-    showToast('الموجة 1 — انطلق!');
+    showToast('الموجة 1 — اشتباك!');
     syncHud();
   }
 
@@ -465,7 +522,7 @@
     state.lives -= 1;
     state.combo = 0;
     state.shake = 15;
-    ship.shieldTimer = 1.5;
+    ship.shieldTimer = 1.4;
     sfx.boom();
     burst(ship.x, ship.y, '#38bdf8', 24);
     syncHud();
@@ -477,13 +534,13 @@
     if (!boss && state.waveKills >= state.waveTarget) {
       state.wave += 1;
       state.waveKills = 0;
-      state.waveTarget = 10 + state.wave * 3;
-      if (enemies.length < 8) enemies.push(createEnemy());
+      state.waveTarget = 8 + state.wave * 3;
+      if (enemies.length < 11) enemies.push(createEnemy());
 
       if (state.wave % 4 === 0) {
         spawnBoss();
       } else {
-        showToast(`الموجة ${state.wave}`);
+        showToast(`الموجة ${state.wave} — أسطول مدرّع!`);
       }
     }
     syncHud();
@@ -527,22 +584,34 @@
 
     if (input.keys.has('arrowleft') || input.keys.has('a')) ship.x -= ship.speed * dt;
     if (input.keys.has('arrowright') || input.keys.has('d')) ship.x += ship.speed * dt;
-    ship.x = Math.max(ship.radius + 8, Math.min(width - ship.radius - 8, ship.x));
+    ship.x = Math.max(ship.radius + 14, Math.min(width - ship.radius - 14, ship.x));
 
-    const fireInterval = Math.max(0.08, 0.22 - saveData.upgrades.fire * 0.025);
+    const fireInterval = Math.max(0.055, 0.24 - saveData.upgrades.fire * 0.012);
     const dmg = saveData.upgrades.power;
     ship.fireCooldown -= dt;
 
     if (ship.fireCooldown <= 0) {
       sfx.shoot();
       if (ship.tripleTimer > 0) {
-        bullets.push({ x: ship.x, y: ship.y - 26, vx: 0, vy: -780, dmg });
-        bullets.push({ x: ship.x - 14, y: ship.y - 18, vx: -135, vy: -760, dmg });
-        bullets.push({ x: ship.x + 14, y: ship.y - 18, vx: 135, vy: -760, dmg });
+        bullets.push({ x: ship.x, y: ship.y - 26, vx: 0, vy: -780, dmg, color: '#4ade80' });
+        bullets.push({ x: ship.x - 14, y: ship.y - 18, vx: -135, vy: -760, dmg, color: '#4ade80' });
+        bullets.push({ x: ship.x + 14, y: ship.y - 18, vx: 135, vy: -760, dmg, color: '#4ade80' });
       } else {
-        bullets.push({ x: ship.x, y: ship.y - 26, vx: 0, vy: -780, dmg });
+        bullets.push({ x: ship.x, y: ship.y - 26, vx: 0, vy: -780, dmg, color: '#4ade80' });
       }
       ship.fireCooldown = fireInterval;
+    }
+
+    if (saveData.upgrades.drones > 0) {
+      ship.droneCooldown -= dt;
+      if (ship.droneCooldown <= 0) {
+        const dDmg = Math.max(1, Math.ceil(dmg * 0.6));
+        const offsets = getDroneOffsets(saveData.upgrades.drones);
+        for (const off of offsets) {
+          bullets.push({ x: ship.x + off.x, y: ship.y + off.y - 10, vx: 0, vy: -740, dmg: dDmg, color: '#38bdf8' });
+        }
+        ship.droneCooldown = 0.32;
+      }
     }
 
     for (let i = bullets.length - 1; i >= 0; i--) {
@@ -552,7 +621,7 @@
       if (b.y < -20 || b.x < -20 || b.x > width + 20) bullets.splice(i, 1);
     }
 
-    if (asteroids.length < 2 && Math.random() < 0.012) {
+    if (asteroids.length < 3 && Math.random() < 0.014) {
       asteroids.push(createAsteroid());
     }
 
@@ -560,19 +629,22 @@
       const a = asteroids[i];
       a.y += a.vy * dt;
       a.rot += a.vrot * dt;
+      if (a.flash > 0) a.flash -= dt;
 
       for (let j = bullets.length - 1; j >= 0; j--) {
         const b = bullets[j];
         if (Math.hypot(b.x - a.x, b.y - a.y) < a.r + 8) {
           bullets.splice(j, 1);
           a.hp -= b.dmg;
-          burst(b.x, b.y, '#94a3b8', 5);
+          a.flash = 0.08;
+          sfx.hit();
+          burst(b.x, b.y, '#94a3b8', 4);
           if (a.hp <= 0) {
             sfx.boom();
             burst(a.x, a.y, '#cbd5e1', 18);
             dropLoot(a.x, a.y, true);
-            state.score += 25;
-            addFloater(a.x, a.y, '+25', '#cbd5e1');
+            state.score += 30;
+            addFloater(a.x, a.y, '+30', '#cbd5e1');
             asteroids.splice(i, 1);
           }
           break;
@@ -605,18 +677,39 @@
       boss.x += boss.vx * dt;
       if (boss.x - boss.w * 0.5 < 16 || boss.x + boss.w * 0.5 > width - 16) boss.vx *= -1;
 
+      boss.laserTimer -= dt;
+      if (boss.laserState === 'idle' && boss.laserTimer <= 0) {
+        boss.laserState = 'warn';
+        boss.laserTimer = 0.95;
+        boss.laserX = ship.x;
+      } else if (boss.laserState === 'warn' && boss.laserTimer <= 0) {
+        boss.laserState = 'fire';
+        boss.laserTimer = 0.75;
+        sfx.nova();
+      } else if (boss.laserState === 'fire') {
+        if (Math.abs(ship.x - boss.laserX) < 28) hurtShip();
+        if (boss.laserTimer <= 0) {
+          boss.laserState = 'idle';
+          boss.laserTimer = 3.6;
+        }
+      }
+
       boss.shotTimer -= dt;
       if (boss.shotTimer <= 0) {
-        boss.pattern = (boss.pattern + 1) % 2;
+        boss.pattern = (boss.pattern + 1) % 3;
+        const shotSpd = Math.min(480, 310 + state.wave * 10);
         if (boss.pattern === 0) {
-          enemyShots.push({ x: boss.x - 40, y: boss.y + 30, vx: -50, vy: 290, r: 7 });
-          enemyShots.push({ x: boss.x, y: boss.y + 34, vx: 0, vy: 320, r: 8 });
-          enemyShots.push({ x: boss.x + 40, y: boss.y + 30, vx: 50, vy: 290, r: 7 });
-        } else {
+          for (const dx of [-60, -25, 0, 25, 60]) {
+            enemyShots.push({ x: boss.x + dx, y: boss.y + 30, vx: dx * 1.4, vy: shotSpd, r: 7 });
+          }
+        } else if (boss.pattern === 1) {
           const ang = Math.atan2(ship.y - boss.y, ship.x - boss.x);
-          enemyShots.push({ x: boss.x, y: boss.y + 30, vx: Math.cos(ang) * 330, vy: Math.sin(ang) * 330, r: 8 });
+          enemyShots.push({ x: boss.x, y: boss.y + 30, vx: Math.cos(ang) * (shotSpd + 40), vy: Math.sin(ang) * (shotSpd + 40), r: 8 });
+        } else {
+          enemyShots.push({ x: boss.x - 45, y: boss.y + 30, vx: 0, vy: shotSpd + 20, r: 8 });
+          enemyShots.push({ x: boss.x + 45, y: boss.y + 30, vx: 0, vy: shotSpd + 20, r: 8 });
         }
-        boss.shotTimer = Math.max(0.6, 1.3 - state.wave * 0.03);
+        boss.shotTimer = Math.max(0.45, 1.15 - state.wave * 0.04);
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -624,14 +717,15 @@
         if (Math.abs(b.x - boss.x) < boss.w * 0.5 && Math.abs(b.y - boss.y) < boss.h * 0.5) {
           bullets.splice(i, 1);
           boss.hp -= b.dmg;
+          sfx.hit();
           burst(b.x, b.y, '#fb923c', 4);
           if (boss.hp <= 0) {
             sfx.boom();
             state.shake = 20;
             burst(boss.x, boss.y, '#f43f5e', 45);
-            state.score += 300;
-            state.runCoins += 35;
-            addFloater(boss.x, boss.y, '+300 BOSS!', '#fbbf24');
+            state.score += 500;
+            state.runCoins += 55;
+            addFloater(boss.x, boss.y, '+500 BOSS!', '#fbbf24');
             boss = null;
             progressWave();
             break;
@@ -640,32 +734,42 @@
       }
     }
 
-    const novaGain = 8 + saveData.upgrades.nova * 3;
+    const novaGain = 5 + saveData.upgrades.nova * 2.2;
+    const enemyShotSpd = Math.min(440, 285 + state.wave * 10);
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
+      if (e.flash > 0) e.flash -= dt;
 
       if (e.kind === 'interceptor') {
         e.y += e.speed * dt;
-        e.phase += 4.2 * dt;
-        e.x += Math.sin(e.phase) * 120 * dt;
+        e.phase += 4.5 * dt;
+        e.x += Math.sin(e.phase) * 145 * dt;
       } else if (e.kind === 'sniper') {
         if (e.y < height * 0.28) e.y += e.speed * dt;
         e.timer -= dt;
         if (e.timer <= 0) {
           const ang = Math.atan2(ship.y - e.y, ship.x - e.x);
-          enemyShots.push({ x: e.x, y: e.y + 15, vx: Math.cos(ang) * 280, vy: Math.sin(ang) * 280, r: 6 });
-          e.timer = 2.1;
+          enemyShots.push({ x: e.x, y: e.y + 15, vx: Math.cos(ang) * enemyShotSpd, vy: Math.sin(ang) * enemyShotSpd, r: 6 });
+          e.timer = Math.max(1.0, 1.9 - state.wave * 0.06);
+        }
+      } else if (e.kind === 'dreadnought') {
+        e.y += e.speed * dt;
+        e.timer -= dt;
+        if (e.timer <= 0) {
+          enemyShots.push({ x: e.x - 14, y: e.y + 18, vx: -40, vy: enemyShotSpd * 0.9, r: 6 });
+          enemyShots.push({ x: e.x + 14, y: e.y + 18, vx: 40, vy: enemyShotSpd * 0.9, r: 6 });
+          e.timer = Math.max(1.2, 2.2 - state.wave * 0.06);
         }
       } else if (e.kind === 'bomber') {
         if (!e.locking && e.y > height * 0.25) {
           e.locking = true;
-          e.timer = 0.65;
+          e.timer = 0.55;
         }
         if (e.locking && e.timer > 0) {
           e.timer -= dt;
         } else if (e.locking) {
-          e.y += 520 * dt;
+          e.y += 560 * dt;
         } else {
           e.y += e.speed * dt;
         }
@@ -678,10 +782,11 @@
         if (Math.hypot(b.x - e.x, b.y - e.y) < e.r + 10) {
           bullets.splice(j, 1);
           e.hp -= b.dmg;
+          e.flash = 0.08;
           if (e.hp <= 0) {
             sfx.boom();
             burst(e.x, e.y, e.color, 16);
-            dropLoot(e.x, e.y, e.kind === 'sniper');
+            dropLoot(e.x, e.y, e.kind === 'sniper' || e.kind === 'dreadnought');
             state.combo += 1;
             state.comboTimer = 2.6;
             state.novaCharge = Math.min(100, state.novaCharge + novaGain);
@@ -692,7 +797,9 @@
             progressWave();
             enemies[i] = createEnemy();
           } else {
+            sfx.hit();
             burst(b.x, b.y, '#ffffff', 4);
+            addFloater(e.x, e.y - 12, `-${b.dmg}`, '#94a3b8');
           }
           break;
         }
@@ -714,18 +821,18 @@
       if (Math.hypot(ship.x - d.x, ship.y - d.y) < ship.radius + d.r + 6) {
         if (d.type === 'coin') {
           sfx.coin();
-          state.runCoins += 5;
-          addFloater(d.x, d.y, '+5 🪙', '#fbbf24');
+          state.runCoins += 7;
+          addFloater(d.x, d.y, '+7 🪙', '#fbbf24');
         } else {
           sfx.pickup();
           if (d.type === 'triple') {
-            ship.tripleTimer = 8.0;
+            ship.tripleTimer = 8.5;
             addFloater(d.x, d.y, 'ليزر ثلاثي!', '#c084fc');
           } else if (d.type === 'shield') {
-            ship.shieldTimer = 8.0;
+            ship.shieldTimer = 8.5;
             addFloater(d.x, d.y, 'درع حماية!', '#38bdf8');
           } else if (d.type === 'repair') {
-            state.lives = Math.min(5, state.lives + 1);
+            state.lives = Math.min(state.maxLives, state.lives + 1);
             addFloater(d.x, d.y, '+1 قلب', '#4ade80');
           }
         }
@@ -797,6 +904,19 @@
       ctx.stroke();
     }
 
+    if (saveData.upgrades.drones > 0) {
+      const offsets = getDroneOffsets(saveData.upgrades.drones);
+      for (const off of offsets) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(ship.x + off.x, ship.y + off.y - 12);
+        ctx.lineTo(ship.x + off.x + 8, ship.y + off.y + 8);
+        ctx.lineTo(ship.x + off.x - 8, ship.y + off.y + 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     const skin = SKINS.find(s => s.id === saveData.selectedSkin) || SKINS[0];
 
     ctx.save();
@@ -834,8 +954,8 @@
     ctx.fill();
     ctx.restore();
 
-    ctx.fillStyle = '#4ade80';
     for (const b of bullets) {
+      ctx.fillStyle = b.color || '#4ade80';
       ctx.fillRect(b.x - 2.5, b.y - 14, 5, 16);
     }
 
@@ -850,7 +970,7 @@
       ctx.save();
       ctx.translate(a.x, a.y);
       ctx.rotate(a.rot);
-      ctx.fillStyle = '#475569';
+      ctx.fillStyle = a.flash > 0 ? '#ffffff' : '#475569';
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -869,6 +989,22 @@
     }
 
     if (boss) {
+      if (boss.laserState === 'warn') {
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+        ctx.setLineDash([8, 8]);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(boss.laserX, boss.y + 30);
+        ctx.lineTo(boss.laserX, height);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (boss.laserState === 'fire') {
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.35)';
+        ctx.fillRect(boss.laserX - 24, boss.y + 30, 48, height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(boss.laserX - 8, boss.y + 30, 16, height);
+      }
+
       ctx.fillStyle = '#e11d48';
       ctx.fillRect(boss.x - boss.w * 0.5, boss.y - boss.h * 0.5, boss.w, boss.h);
       const ratio = Math.max(0, boss.hp / boss.maxHp);
@@ -879,7 +1015,7 @@
     }
 
     for (const e of enemies) {
-      ctx.fillStyle = e.color;
+      ctx.fillStyle = e.flash > 0 ? '#ffffff' : e.color;
       ctx.beginPath();
       ctx.moveTo(e.x, e.y + e.r);
       ctx.lineTo(e.x + e.r, e.y - e.r * 0.75);
@@ -888,11 +1024,20 @@
       ctx.closePath();
       ctx.fill();
 
+      if (e.hp < e.maxHp) {
+        const bw = e.r * 1.8;
+        const pct = Math.max(0, e.hp / e.maxHp);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.8)';
+        ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 10, bw, 4);
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(e.x - bw * 0.5, e.y - e.r - 10, bw * pct, 4);
+      }
+
       if (e.kind === 'bomber' && e.locking) {
         ctx.fillStyle = '#f43f5e';
         ctx.font = 'bold 18px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('!', e.x, e.y - e.r - 8);
+        ctx.fillText('!', e.x, e.y - e.r - 14);
       }
     }
 
@@ -955,9 +1100,9 @@
     dom.home.classList.remove('hidden');
   });
 
-  function buyUpgrade(key, baseCost, maxLvl) {
+  function buyUpgrade(key, baseCost, maxLvl, isZeroBased = false) {
     const cur = saveData.upgrades[key];
-    const cost = cur * baseCost;
+    const cost = (isZeroBased ? cur + 1 : cur) * baseCost;
     if (cur < maxLvl && saveData.coins >= cost) {
       saveData.coins -= cost;
       saveData.upgrades[key] = cur + 1;
@@ -967,10 +1112,11 @@
     }
   }
 
-  document.getElementById('buy-fire').addEventListener('click', () => buyUpgrade('fire', 50, 5));
-  document.getElementById('buy-power').addEventListener('click', () => buyUpgrade('power', 75, 5));
-  document.getElementById('buy-hull').addEventListener('click', () => buyUpgrade('hull', 100, 3));
-  document.getElementById('buy-nova').addEventListener('click', () => buyUpgrade('nova', 80, 4));
+  document.getElementById('buy-fire').addEventListener('click', () => buyUpgrade('fire', 50, LIMITS.fire));
+  document.getElementById('buy-power').addEventListener('click', () => buyUpgrade('power', 75, LIMITS.power));
+  document.getElementById('buy-drones').addEventListener('click', () => buyUpgrade('drones', 150, LIMITS.drones, true));
+  document.getElementById('buy-hull').addEventListener('click', () => buyUpgrade('hull', 100, LIMITS.hull));
+  document.getElementById('buy-nova').addEventListener('click', () => buyUpgrade('nova', 80, LIMITS.nova));
 
   dom.btnMute.addEventListener('click', () => {
     sfx.muted = !sfx.muted;
