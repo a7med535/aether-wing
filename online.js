@@ -1,6 +1,6 @@
 (() => {
-  if (window.__AETHER_ONLINE_DUEL_V4__) return;
-  window.__AETHER_ONLINE_DUEL_V4__ = true;
+  if (window.__AETHER_ONLINE_DUEL_V5__) return;
+  window.__AETHER_ONLINE_DUEL_V5__ = true;
 
   const SUPABASE_URL = 'https://ndtjuagmwugczhzumwro.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDkwNjUsImV4cCI6MjExMTcyNTA2NX0.sccB_oYJWwRApuCdipQGnuwnozTz1Rq0wZWVU9VKXro';
@@ -25,6 +25,10 @@
   let syncTimer = null;
 
   const byId = id => document.getElementById(id);
+
+  function hasInternet() {
+    return typeof navigator === 'undefined' ? true : Boolean(navigator.onLine);
+  }
 
   function genCode() {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -55,14 +59,31 @@
     if (stage) stage.style.transform = '';
   }
 
+  function disableOnlineBecauseOffline(reasonText = 'وضع الأونلاين متاح فقط عند وجود اتصال بالإنترنت. اللعب الفردي يعمل عادي أوفلاين.') {
+    state.matchStarted = false;
+    state.roomCode = '';
+    clearTimers();
+    const hudBar = byId('vs-battle-hud');
+    if (hudBar) hudBar.style.display = 'none';
+    setStatus(reasonText, true);
+  }
+
   function openOnlineModal() {
+    ensureUI();
     const m = byId('screen-online');
     if (!m) return;
     m.classList.remove('hidden');
     m.style.display = 'flex';
+
     const nameInput = byId('online-name');
     const saved = localStorage.getItem('aw_pilot_name');
     if (nameInput && !nameInput.value.trim() && saved) nameInput.value = saved;
+
+    if (!hasInternet()) {
+      disableOnlineBecauseOffline('لا يوجد إنترنت حالياً — المواجهة الأونلاين تعمل بالنت فقط، ويمكنك لعب الفردي عادي.');
+    } else {
+      setStatus('متصل بالإنترنت — أنشئ غرفة أو ادخل بكود الغرفة');
+    }
   }
 
   function closeOnlineModal() {
@@ -70,6 +91,9 @@
     if (!m) return;
     m.classList.add('hidden');
     m.style.display = 'none';
+    if (!state.matchStarted) {
+      clearTimers();
+    }
   }
 
   function hideResultModal() {
@@ -78,6 +102,10 @@
   }
 
   async function sbRequest(path, method = 'GET', body = null) {
+    if (!hasInternet()) {
+      throw new Error('لا يوجد اتصال بالإنترنت');
+    }
+
     const headers = {
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
@@ -107,6 +135,12 @@
       btn.addEventListener('click', async (e) => {
         e.preventDefault();
         e.stopPropagation();
+
+        if (!hasInternet()) {
+          disableOnlineBecauseOffline('لا يمكن بدء المواجهة الأونلاين بدون إنترنت.');
+          return;
+        }
+
         if (!state.roomCode) {
           setStatus('أنشئ غرفة أو ادخل بكود الغرفة أولاً', true);
           return;
@@ -152,6 +186,11 @@
       document.body.appendChild(modal);
 
       byId('vs-rematch-btn')?.addEventListener('click', async () => {
+        if (!hasInternet()) {
+          disableOnlineBecauseOffline('انقطع الإنترنت — الأونلاين متاح بالنت فقط.');
+          hideResultModal();
+          return;
+        }
         state.score = 0;
         state.wave = 1;
         state.isAlive = true;
@@ -189,9 +228,6 @@
     updateHud();
   }
 
-  // قواعد الفوز والخسارة:
-  // 1) اللي يموت الأول يخسر، واللي يفضل عايش يكسب.
-  // 2) لو الاتنين عايشين، اللي نقاطه أعلى متقدم/كسبان، واللي نقاطه أقل خسران.
   function judgeMatch() {
     const me = {
       name: state.playerName || 'أنت',
@@ -215,7 +251,6 @@
       return { iWon: true, heading: '⚡ على قيد الحياة', detail: `نقاطك الحالية: ${me.score}`, me, opp: null };
     }
 
-    // لو أنا مت والمنافس لسه عايش -> أنا أخسر فوراً والمنافس يكسب
     if (!me.alive && opp.alive) {
       return {
         iWon: false,
@@ -226,7 +261,6 @@
       };
     }
 
-    // لو المنافس مات وأنا لسه عايش -> أنا أكسب والمنافس يخسر
     if (me.alive && !opp.alive) {
       return {
         iWon: true,
@@ -237,7 +271,6 @@
       };
     }
 
-    // لو الاتنين ماتوا -> المقارنة بعدد النقاط
     if (!me.alive && !opp.alive) {
       if (me.score > opp.score) {
         return {
@@ -266,7 +299,6 @@
       };
     }
 
-    // لو الاتنين لسه عايشين أثناء اللعب -> مقارنة النقاط لحظة بلحظة
     if (me.score > opp.score) {
       return { iWon: true, heading: 'متقدم بالنقاط', detail: `${me.score} مقابل ${opp.score}`, me, opp };
     }
@@ -279,7 +311,7 @@
   function updateHud() {
     const bar = byId('vs-battle-hud');
     if (!bar) return;
-    if (!state.roomCode || !state.matchStarted) {
+    if (!state.roomCode || !state.matchStarted || !hasInternet()) {
       bar.style.display = 'none';
       return;
     }
@@ -305,7 +337,6 @@
     state.resultShown = true;
     clearShake();
 
-    // إخفاء شاشة التحطم الفردية العادية واستبدالها بنتيجة المواجهة الواضحة
     byId('screen-over')?.classList.add('hidden');
 
     const headingEl = byId('vs-res-heading');
@@ -329,6 +360,10 @@
   }
 
   async function pushState() {
+    if (!hasInternet()) {
+      disableOnlineBecauseOffline();
+      return;
+    }
     if (!state.roomCode || !state.playerName) return;
     await sbRequest(`${TABLE}?on_conflict=room_code,player_name`, 'POST', {
       room_code: state.roomCode,
@@ -344,6 +379,10 @@
   }
 
   async function refreshRoom() {
+    if (!hasInternet()) {
+      disableOnlineBecauseOffline();
+      return;
+    }
     if (!state.roomCode) return;
     try {
       const rows = await sbRequest(`${TABLE}?room_code=eq.${encodeURIComponent(state.roomCode)}&order=score.desc,id.asc`);
@@ -373,14 +412,25 @@
       updateHud();
       presentEndResultIfNeeded();
     } catch (err) {
-      setStatus(`تعذر تحديث الغرفة: ${err.message}`, true);
+      if (!hasInternet()) disableOnlineBecauseOffline();
+      else setStatus(`تعذر تحديث الغرفة: ${err.message}`, true);
     }
   }
 
   function startLoops() {
     clearTimers();
+    if (!hasInternet()) {
+      disableOnlineBecauseOffline();
+      return;
+    }
+
     lobbyTimer = setInterval(refreshRoom, 900);
     syncTimer = setInterval(async () => {
+      if (!hasInternet()) {
+        disableOnlineBecauseOffline();
+        return;
+      }
+
       const scoreEl = byId('ui-score');
       const waveEl = byId('ui-wave');
       const overEl = byId('screen-over');
@@ -408,6 +458,12 @@
   async function enterRoom(isCreate) {
     ensureUI();
     clearShake();
+
+    if (!hasInternet()) {
+      disableOnlineBecauseOffline('الأونلاين يعمل بالإنترنت فقط — شغّل النت أو العب اللعب الفردي عادي.');
+      return;
+    }
+
     const nameInput = byId('online-name');
     const codeInput = byId('online-code');
 
@@ -446,12 +502,24 @@
       );
       startLoops();
     } catch (err) {
-      setStatus(`خطأ الاتصال: ${err.message}`, true);
+      if (!hasInternet()) disableOnlineBecauseOffline();
+      else setStatus(`خطأ الاتصال: ${err.message}`, true);
     }
   }
 
+  window.addEventListener('offline', () => {
+    disableOnlineBecauseOffline('انقطع الإنترنت — تم إيقاف الأونلاين مؤقتاً واللعب الفردي مستمر عادي.');
+  });
+
+  window.addEventListener('online', () => {
+    const m = byId('screen-online');
+    if (m && !m.classList.contains('hidden')) {
+      setStatus('عاد الاتصال بالإنترنت — يمكنك إنشاء غرفة أو الانضمام الآن');
+    }
+  });
+
   window.addEventListener('pointermove', (e) => {
-    if (!state.roomCode) return;
+    if (!state.roomCode || !hasInternet()) return;
     state.xRatio = Math.max(0.05, Math.min(0.95, e.clientX / (window.innerWidth || 1)));
     state.yRatio = Math.max(0.1, Math.min(0.95, e.clientY / (window.innerHeight || 1)));
   }, { passive: true });
@@ -461,11 +529,9 @@
     if (!t) return;
     if (t.id === 'btn-online' || t.closest?.('#btn-online')) {
       e.preventDefault();
-      ensureUI();
       openOnlineModal();
     } else if (t.id === 'btn-close-online' || t.closest?.('#btn-close-online')) {
       e.preventDefault();
-      clearTimers();
       closeOnlineModal();
     } else if (t.id === 'btn-create-room' || t.closest?.('#btn-create-room')) {
       e.preventDefault();
