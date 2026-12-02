@@ -1,6 +1,6 @@
 (() => {
-  if (window.__AETHER_ONLINE_CLEAN__) return;
-  window.__AETHER_ONLINE_CLEAN__ = true;
+  if (window.__AETHER_ONLINE_DUEL_V4__) return;
+  window.__AETHER_ONLINE_DUEL_V4__ = true;
 
   const SUPABASE_URL = 'https://ndtjuagmwugczhzumwro.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDkwNjUsImV4cCI6MjExMTcyNTA2NX0.sccB_oYJWwRApuCdipQGnuwnozTz1Rq0wZWVU9VKXro';
@@ -17,7 +17,8 @@
     yRatio: 0.85,
     players: [],
     opponent: null,
-    finishedAnnounced: false
+    myDeathReported: false,
+    resultShown: false
   };
 
   let lobbyTimer = null;
@@ -48,7 +49,13 @@
     if (syncTimer) { clearInterval(syncTimer); syncTimer = null; }
   }
 
-  function openModal() {
+  function clearShake() {
+    document.body.style.transform = '';
+    const stage = byId('stage');
+    if (stage) stage.style.transform = '';
+  }
+
+  function openOnlineModal() {
     const m = byId('screen-online');
     if (!m) return;
     m.classList.remove('hidden');
@@ -58,12 +65,16 @@
     if (nameInput && !nameInput.value.trim() && saved) nameInput.value = saved;
   }
 
-  function closeModal() {
-    clearTimers();
+  function closeOnlineModal() {
     const m = byId('screen-online');
     if (!m) return;
     m.classList.add('hidden');
     m.style.display = 'none';
+  }
+
+  function hideResultModal() {
+    const m = byId('vs-result-modal');
+    if (m) m.style.display = 'none';
   }
 
   async function sbRequest(path, method = 'GET', body = null) {
@@ -83,7 +94,7 @@
     return res.status === 204 ? [] : res.json();
   }
 
-  function ensureControls() {
+  function ensureUI() {
     const listEl = byId('online-players-list');
     const closeBtn = byId('btn-close-online');
     if (listEl && closeBtn && closeBtn.parentNode && !byId('btn-start-match')) {
@@ -97,21 +108,22 @@
         e.preventDefault();
         e.stopPropagation();
         if (!state.roomCode) {
-          setStatus('ادخل أو أنشئ غرفة أولاً', true);
+          setStatus('أنشئ غرفة أو ادخل بكود الغرفة أولاً', true);
           return;
         }
         state.matchStarted = true;
         state.isAlive = true;
         state.score = 0;
         state.wave = 1;
-        state.finishedAnnounced = false;
+        state.myDeathReported = false;
+        state.resultShown = false;
         hideResultModal();
-        try { await pushState(); await refreshRoom(); } catch (_) {}
-        closeModal();
-        const home = byId('screen-home');
-        if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
-        byId('btn-start')?.click();
-        updateHud();
+        clearShake();
+        try {
+          await pushState();
+          await refreshRoom();
+        } catch (_) {}
+        startMatchForMe();
       });
       closeBtn.parentNode.insertBefore(btn, closeBtn);
     }
@@ -119,39 +131,46 @@
     if (!byId('vs-battle-hud')) {
       const bar = document.createElement('div');
       bar.id = 'vs-battle-hud';
-      bar.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:40;display:none;gap:12px;align-items:center;padding:6px 14px;border-radius:999px;background:rgba(9,15,30,0.9);border:1px solid rgba(125,211,252,0.4);color:#fff;font-size:12px;pointer-events:none;';
-      bar.innerHTML = '<span id="vs-me">أنت: 0</span><span style="opacity:.6;">VS</span><span id="vs-opp" style="color:#fda4af;">في انتظار منافس...</span><span id="vs-leader" style="color:#fde047;font-weight:700;"></span>';
+      bar.style.cssText = 'position:fixed;top:56px;left:50%;transform:translateX(-50%);z-index:45;display:none;gap:12px;align-items:center;padding:6px 14px;border-radius:999px;background:rgba(9,15,30,0.92);border:1px solid rgba(125,211,252,0.45);color:#fff;font-size:12px;pointer-events:none;';
+      bar.innerHTML = '<span id="vs-me">أنت: 0</span><span style="opacity:.6;">VS</span><span id="vs-opp" style="color:#fda4af;">في انتظار منافس...</span><span id="vs-status-tag" style="color:#fde047;font-weight:700;"></span>';
       document.body.appendChild(bar);
     }
 
     if (!byId('vs-result-modal')) {
       const modal = document.createElement('div');
       modal.id = 'vs-result-modal';
-      modal.style.cssText = 'position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.82);padding:16px;';
-      modal.innerHTML = `<div style="width:100%;max-width:400px;background:#0b1426;border:1px solid rgba(56,189,248,0.45);border-radius:16px;padding:20px;color:#f8fafc;text-align:center;">
-        <h3 id="vs-result-title" style="margin:0 0 8px;color:#38bdf8;font-size:1.3rem;">نتيجة المواجهة</h3>
-        <p id="vs-result-reason" style="margin:0 0 14px;color:#cbd5e1;font-size:0.92rem;"></p>
-        <div id="vs-result-scores" style="background:#0f172a;border-radius:10px;padding:10px;margin-bottom:14px;font-size:0.9rem;line-height:1.7;"></div>
+      modal.style.cssText = 'position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,0.85);padding:16px;';
+      modal.innerHTML = `<div style="width:100%;max-width:410px;background:#0b1426;border:1px solid rgba(56,189,248,0.5);border-radius:16px;padding:20px;color:#f8fafc;text-align:center;">
+        <h3 id="vs-res-heading" style="margin:0 0 8px;font-size:1.35rem;">النتيجة</h3>
+        <p id="vs-res-detail" style="margin:0 0 14px;color:#cbd5e1;font-size:0.95rem;"></p>
+        <div id="vs-res-board" style="background:#0f172a;border-radius:10px;padding:10px;margin-bottom:14px;font-size:0.9rem;line-height:1.75;"></div>
         <div style="display:flex;gap:8px;">
-          <button id="vs-btn-rematch" type="button" class="btn primary" style="flex:1;">مواجهة جديدة</button>
-          <button id="vs-btn-home" type="button" class="btn secondary" style="flex:1;">الرئيسية</button>
+          <button id="vs-rematch-btn" type="button" class="btn primary" style="flex:1;">مواجهة جديدة</button>
+          <button id="vs-home-btn" type="button" class="btn secondary" style="flex:1;">القائمة الرئيسية</button>
         </div>
       </div>`;
       document.body.appendChild(modal);
 
-      byId('vs-btn-rematch')?.addEventListener('click', async () => {
-        state.score = 0; state.wave = 1; state.isAlive = true; state.matchStarted = true; state.finishedAnnounced = false;
+      byId('vs-rematch-btn')?.addEventListener('click', async () => {
+        state.score = 0;
+        state.wave = 1;
+        state.isAlive = true;
+        state.matchStarted = true;
+        state.myDeathReported = false;
+        state.resultShown = false;
         hideResultModal();
+        clearShake();
         try { await pushState(); } catch (_) {}
-        byId('screen-over')?.classList.add('hidden');
-        byId('btn-start')?.click();
-        updateHud();
+        startMatchForMe();
       });
 
-      byId('vs-btn-home')?.addEventListener('click', () => {
-        state.matchStarted = false; state.finishedAnnounced = false;
+      byId('vs-home-btn')?.addEventListener('click', () => {
+        state.matchStarted = false;
+        state.myDeathReported = false;
+        state.resultShown = false;
         clearTimers();
         hideResultModal();
+        clearShake();
         const hudBar = byId('vs-battle-hud');
         if (hudBar) hudBar.style.display = 'none';
         byId('screen-over')?.classList.add('hidden');
@@ -161,49 +180,152 @@
     }
   }
 
-  function hideResultModal() {
-    const m = byId('vs-result-modal');
-    if (m) m.style.display = 'none';
+  function startMatchForMe() {
+    closeOnlineModal();
+    const home = byId('screen-home');
+    if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
+    byId('screen-over')?.classList.add('hidden');
+    byId('btn-start')?.click();
+    updateHud();
   }
 
-  function getLeaderInfo() {
-    const me = { name: state.playerName || 'أنت', score: Number(state.score || 0), wave: Number(state.wave || 1), alive: Boolean(state.isAlive) };
-    const opp = state.opponent;
-    if (!opp) return { isMeWinner: me.alive, winnerName: me.name, reason: me.alive ? 'أنت على قيد الحياة' : 'انتهت محاولتك', me, opp: null };
-    const oppAlive = opp.is_alive !== false;
-    const oppScore = Number(opp.score || 0);
-    if (me.alive && !oppAlive) return { isMeWinner: true, winnerName: me.name, reason: 'بقيت على قيد الحياة بينما تحطم المنافس', me, opp };
-    if (!me.alive && oppAlive) return { isMeWinner: false, winnerName: opp.player_name || 'المنافس', reason: 'المنافس ما زال على قيد الحياة', me, opp };
-    if (me.score > oppScore) return { isMeWinner: true, winnerName: me.name, reason: `نقاط أعلى (${me.score} مقابل ${oppScore})`, me, opp };
-    if (oppScore > me.score) return { isMeWinner: false, winnerName: opp.player_name || 'المنافس', reason: `نقاط المنافس أعلى (${oppScore} مقابل ${me.score})`, me, opp };
-    return { isMeWinner: null, winnerName: 'تعادل', reason: `تعادل في النقاط (${me.score})`, me, opp };
+  // قواعد الفوز والخسارة:
+  // 1) اللي يموت الأول يخسر، واللي يفضل عايش يكسب.
+  // 2) لو الاتنين عايشين، اللي نقاطه أعلى متقدم/كسبان، واللي نقاطه أقل خسران.
+  function judgeMatch() {
+    const me = {
+      name: state.playerName || 'أنت',
+      score: Number(state.score || 0),
+      wave: Number(state.wave || 1),
+      alive: Boolean(state.isAlive)
+    };
+    const opp = state.opponent
+      ? {
+          name: state.opponent.player_name || 'المنافس',
+          score: Number(state.opponent.score || 0),
+          wave: Number(state.opponent.wave || 1),
+          alive: state.opponent.is_alive !== false
+        }
+      : null;
+
+    if (!opp) {
+      if (!me.alive) {
+        return { iWon: false, heading: '❌ خسرت', detail: 'تحطمت طائرتك وانتهت محاولتك.', me, opp: null };
+      }
+      return { iWon: true, heading: '⚡ على قيد الحياة', detail: `نقاطك الحالية: ${me.score}`, me, opp: null };
+    }
+
+    // لو أنا مت والمنافس لسه عايش -> أنا أخسر فوراً والمنافس يكسب
+    if (!me.alive && opp.alive) {
+      return {
+        iWon: false,
+        heading: `❌ خسرت — ${opp.name} هو اللي كسب`,
+        detail: `تحطمت طائرتك أولاً بينما ${opp.name} ما زال حياً (${opp.score} نقطة مقابل ${me.score}).`,
+        me,
+        opp
+      };
+    }
+
+    // لو المنافس مات وأنا لسه عايش -> أنا أكسب والمنافس يخسر
+    if (me.alive && !opp.alive) {
+      return {
+        iWon: true,
+        heading: `🏆 أنت كسبت — ${opp.name} خسر`,
+        detail: `${opp.name} تحطم وأنت ما زلت على قيد الحياة (${me.score} نقطة مقابل ${opp.score}).`,
+        me,
+        opp
+      };
+    }
+
+    // لو الاتنين ماتوا -> المقارنة بعدد النقاط
+    if (!me.alive && !opp.alive) {
+      if (me.score > opp.score) {
+        return {
+          iWon: true,
+          heading: '🏆 أنت كسبت بالنقاط',
+          detail: `النتيجة النهائية: ${me.score} نقطة لك مقابل ${opp.score} للمنافس.`,
+          me,
+          opp
+        };
+      }
+      if (opp.score > me.score) {
+        return {
+          iWon: false,
+          heading: `❌ خسرت — ${opp.name} كسب بالنقاط`,
+          detail: `النتيجة النهائية: ${opp.name} جاب ${opp.score} نقطة وأنت ${me.score} نقطة.`,
+          me,
+          opp
+        };
+      }
+      return {
+        iWon: null,
+        heading: '🤝 تعادل',
+        detail: `الاتنين بنفس النقاط (${me.score}) والاتنين انتهوا.`,
+        me,
+        opp
+      };
+    }
+
+    // لو الاتنين لسه عايشين أثناء اللعب -> مقارنة النقاط لحظة بلحظة
+    if (me.score > opp.score) {
+      return { iWon: true, heading: 'متقدم بالنقاط', detail: `${me.score} مقابل ${opp.score}`, me, opp };
+    }
+    if (opp.score > me.score) {
+      return { iWon: false, heading: 'المنافس متقدم بالنقاط', detail: `${opp.score} مقابل ${me.score}`, me, opp };
+    }
+    return { iWon: null, heading: 'متعادلين', detail: `${me.score} مقابل ${opp.score}`, me, opp };
   }
 
   function updateHud() {
     const bar = byId('vs-battle-hud');
     if (!bar) return;
-    if (!state.roomCode || !state.matchStarted) { bar.style.display = 'none'; return; }
+    if (!state.roomCode || !state.matchStarted) {
+      bar.style.display = 'none';
+      return;
+    }
     bar.style.display = 'flex';
-    const info = getLeaderInfo();
-    if (byId('vs-me')) byId('vs-me').textContent = `${info.me.name}: ${info.me.score} (موجة ${info.me.wave})`;
-    if (byId('vs-opp')) byId('vs-opp').textContent = info.opp ? `${info.opp.player_name}: ${info.opp.score ?? 0}${info.opp.is_alive === false ? ' [متحطم]' : ''}` : 'في انتظار منافس...';
-    if (byId('vs-leader')) byId('vs-leader').textContent = info.isMeWinner === true ? '• متقدم' : info.isMeWinner === false ? '• المنافس متقدم' : '• متعادل';
+    const j = judgeMatch();
+    if (byId('vs-me')) byId('vs-me').textContent = `${j.me.name}: ${j.me.score} (${j.me.alive ? 'حي' : 'مات'})`;
+    if (byId('vs-opp')) {
+      byId('vs-opp').textContent = j.opp
+        ? `${j.opp.name}: ${j.opp.score} (${j.opp.alive ? 'حي' : 'مات'})`
+        : 'في انتظار منافس...';
+    }
+    if (byId('vs-status-tag')) {
+      byId('vs-status-tag').textContent = j.iWon === true ? '• متقدم' : j.iWon === false ? '• متأخر' : '• تعادل';
+    }
   }
 
-  function checkEndResult() {
-    if (!state.matchStarted || state.finishedAnnounced) return;
-    const oppDead = state.opponent && state.opponent.is_alive === false;
-    if (!state.isAlive && !oppDead) return;
-    state.finishedAnnounced = true;
-    const info = getLeaderInfo();
-    if (byId('vs-result-title')) byId('vs-result-title').textContent = info.isMeWinner === true ? `🏆 فزت أنت (${info.me.name})!` : info.isMeWinner === false ? `🥇 الفائز: ${info.winnerName}` : '🤝 تعادل';
-    if (byId('vs-result-reason')) byId('vs-result-reason').textContent = info.reason;
-    if (byId('vs-result-scores')) {
-      byId('vs-result-scores').innerHTML = `<div>${info.me.name} (أنت): <b>${info.me.score}</b> نقطة — موجة ${info.me.wave}</div>` +
-        (info.opp ? `<div>${info.opp.player_name}: <b>${info.opp.score ?? 0}</b> نقطة — موجة ${info.opp.wave ?? 1}</div>` : '<div>لا يوجد منافس مسجل</div>');
+  function presentEndResultIfNeeded() {
+    if (!state.matchStarted || state.resultShown) return;
+    const oppDied = state.opponent && state.opponent.is_alive === false;
+    if (state.isAlive && !oppDied) return;
+
+    const j = judgeMatch();
+    state.resultShown = true;
+    clearShake();
+
+    // إخفاء شاشة التحطم الفردية العادية واستبدالها بنتيجة المواجهة الواضحة
+    byId('screen-over')?.classList.add('hidden');
+
+    const headingEl = byId('vs-res-heading');
+    const detailEl = byId('vs-res-detail');
+    const boardEl = byId('vs-res-board');
+    const modal = byId('vs-result-modal');
+
+    if (headingEl) {
+      headingEl.textContent = j.heading;
+      headingEl.style.color = j.iWon === true ? '#4ade80' : j.iWon === false ? '#f87171' : '#facc15';
     }
-    const m = byId('vs-result-modal');
-    if (m) m.style.display = 'flex';
+    if (detailEl) detailEl.textContent = j.detail;
+    if (boardEl) {
+      boardEl.innerHTML =
+        `<div><b>${j.me.name} (أنت):</b> ${j.me.score} نقطة • موجة ${j.me.wave} • ${j.me.alive ? 'حي' : 'خسر/مات'}</div>` +
+        (j.opp
+          ? `<div><b>${j.opp.name} (المنافس):</b> ${j.opp.score} نقطة • موجة ${j.opp.wave} • ${j.opp.alive ? 'حي' : 'خسر/مات'}</div>`
+          : '<div>لا يوجد منافس في الغرفة</div>');
+    }
+    if (modal) modal.style.display = 'flex';
   }
 
   async function pushState() {
@@ -230,23 +352,26 @@
 
       if (!state.matchStarted && state.players.some(r => r.match_started)) {
         state.matchStarted = true;
-        state.finishedAnnounced = false;
-        closeModal();
-        const home = byId('screen-home');
-        if (home) { home.classList.add('hidden'); home.style.display = 'none'; }
-        byId('btn-start')?.click();
+        state.isAlive = true;
+        state.score = 0;
+        state.wave = 1;
+        state.myDeathReported = false;
+        state.resultShown = false;
+        hideResultModal();
+        startMatchForMe();
       }
 
       const listEl = byId('online-players-list');
       if (listEl) {
         listEl.innerHTML = state.players.map(r => {
           const isMe = r.player_name === state.playerName;
-          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;margin-bottom:6px;border-radius:8px;background:${isMe ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.06)'};font-size:13px;"><span>${r.player_name}${isMe ? ' (أنت)' : ' (منافس)'}</span><strong>نقاط: ${r.score ?? 0}</strong></div>`;
+          const aliveText = r.is_alive === false ? 'مات' : 'جاهز/حي';
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;margin-bottom:6px;border-radius:8px;background:${isMe ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.06)'};font-size:13px;"><span>${r.player_name}${isMe ? ' (أنت)' : ' (منافس)'} • <small>${aliveText}</small></span><strong>نقاط: ${r.score ?? 0}</strong></div>`;
         }).join('');
       }
 
       updateHud();
-      checkEndResult();
+      presentEndResultIfNeeded();
     } catch (err) {
       setStatus(`تعذر تحديث الغرفة: ${err.message}`, true);
     }
@@ -254,31 +379,48 @@
 
   function startLoops() {
     clearTimers();
-    lobbyTimer = setInterval(refreshRoom, 1100);
+    lobbyTimer = setInterval(refreshRoom, 900);
     syncTimer = setInterval(async () => {
       const scoreEl = byId('ui-score');
       const waveEl = byId('ui-wave');
       const overEl = byId('screen-over');
+      const livesEl = byId('ui-lives');
+
       if (scoreEl) state.score = Number(scoreEl.textContent.replace(/[^\d]/g, '') || 0);
       if (waveEl) state.wave = Number(waveEl.textContent.replace(/[^\d]/g, '') || 1);
-      if (overEl && !overEl.classList.contains('hidden')) state.isAlive = false;
+
+      const overVisible = Boolean(overEl && !overEl.classList.contains('hidden'));
+      const noLives = Boolean(livesEl && livesEl.textContent.trim().length === 0);
+      if (overVisible || noLives) {
+        state.isAlive = false;
+      }
+
       updateHud();
-      checkEndResult();
-      try { await pushState(); } catch (_) {}
-    }, 350);
+      presentEndResultIfNeeded();
+
+      try {
+        await pushState();
+        if (!state.isAlive) state.myDeathReported = true;
+      } catch (_) {}
+    }, 300);
   }
 
   async function enterRoom(isCreate) {
-    ensureControls();
+    ensureUI();
+    clearShake();
     const nameInput = byId('online-name');
     const codeInput = byId('online-code');
+
     const name = ((nameInput && nameInput.value) || localStorage.getItem('aw_pilot_name') || `طيار_${Math.floor(100 + Math.random() * 900)}`).trim();
     localStorage.setItem('aw_pilot_name', name);
     if (nameInput && !nameInput.value.trim()) nameInput.value = name;
 
     let code = normalizeCode(codeInput && codeInput.value);
     if (!code) {
-      if (!isCreate) { setStatus('اكتب كود الغرفة الأول للدخول', true); return; }
+      if (!isCreate) {
+        setStatus('اكتب كود الغرفة الأول عشان تدخل مع صاحبك', true);
+        return;
+      }
       code = genCode();
     }
     if (codeInput) codeInput.value = code;
@@ -289,14 +431,19 @@
     state.isAlive = true;
     state.score = 0;
     state.wave = 1;
-    state.finishedAnnounced = false;
+    state.myDeathReported = false;
+    state.resultShown = false;
     hideResultModal();
 
     setStatus('جاري الدخول إلى الغرفة...');
     try {
       await pushState();
       await refreshRoom();
-      setStatus(state.opponent ? `أنت والمنافس (${state.opponent.player_name}) في الغرفة ${code}` : `أنت في الغرفة ${code} — خلي صاحبك يدخل بنفس الكود`);
+      setStatus(
+        state.opponent
+          ? `أنت والمنافس (${state.opponent.player_name}) في الغرفة ${code} — اضغط ابدأ المواجهة`
+          : `أنت داخل الغرفة ${code} — خلي صاحبك يكتب الكود ويعمل دخول غرفة`
+      );
       startLoops();
     } catch (err) {
       setStatus(`خطأ الاتصال: ${err.message}`, true);
@@ -312,10 +459,23 @@
   document.addEventListener('click', (e) => {
     const t = e.target;
     if (!t) return;
-    if (t.id === 'btn-online' || t.closest?.('#btn-online')) { e.preventDefault(); ensureControls(); openModal(); }
-    else if (t.id === 'btn-close-online' || t.closest?.('#btn-close-online')) { e.preventDefault(); closeModal(); }
-    else if (t.id === 'btn-create-room' || t.closest?.('#btn-create-room')) { e.preventDefault(); e.stopPropagation(); enterRoom(true); }
-    else if (t.id === 'btn-join-room' || t.closest?.('#btn-join-room')) { e.preventDefault(); e.stopPropagation(); enterRoom(false); }
+    if (t.id === 'btn-online' || t.closest?.('#btn-online')) {
+      e.preventDefault();
+      ensureUI();
+      openOnlineModal();
+    } else if (t.id === 'btn-close-online' || t.closest?.('#btn-close-online')) {
+      e.preventDefault();
+      clearTimers();
+      closeOnlineModal();
+    } else if (t.id === 'btn-create-room' || t.closest?.('#btn-create-room')) {
+      e.preventDefault();
+      e.stopPropagation();
+      enterRoom(true);
+    } else if (t.id === 'btn-join-room' || t.closest?.('#btn-join-room')) {
+      e.preventDefault();
+      e.stopPropagation();
+      enterRoom(false);
+    }
   }, true);
 
   window.AetherOnline = state;
