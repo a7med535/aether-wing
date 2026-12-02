@@ -2,8 +2,11 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Aether Wing — مواجهة أونلاين</title>
+  <title>Aether Wing — مواجهة أونلاين v2</title>
   <style>
     * {
       box-sizing: border-box;
@@ -262,7 +265,18 @@
   </section>
 
   <script>
-    (() => {
+    (async () => {
+      try {
+        if ('serviceWorker' in navigator) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          for (const r of regs) await r.unregister();
+        }
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          for (const k of keys) await caches.delete(k);
+        }
+      } catch {}
+
       if (window.__AETHER_ONLINE_BOUND__) return;
       window.__AETHER_ONLINE_BOUND__ = true;
 
