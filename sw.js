@@ -1,44 +1,42 @@
-const cacheName = 'aether-wing-cache-1';
-const gameFiles = [
-  '/aether-wing/',
-  '/aether-wing/index.html',
-  '/aether-wing/style.css',
-  '/aether-wing/game.js',
-  '/aether-wing/manifest.json'
+const CACHE_NAME = 'aether-wing-v2026-12-02';
+const ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './game.js',
+  './online.js',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
-self.addEventListener('install', (e) => {
-  e.waitUntil(
-    caches.open(cacheName).then((cache) => cache.addAll(gameFiles))
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
   );
   self.skipWaiting();
 });
 
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys().then((list) =>
-      Promise.all(list.filter((name) => name !== cacheName).map((name) => caches.delete(name)))
-    )
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
-self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET') return;
-  const reqUrl = new URL(e.request.url);
-  if (reqUrl.origin !== self.location.origin) return;
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
 
-  e.respondWith(
-    caches.match(e.request).then((cached) => {
-      if (cached) return cached;
-      return fetch(e.request)
-        .then((res) => {
-          if (!res || res.status !== 200 || res.type !== 'basic') return res;
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200) {
           const copy = res.clone();
-          caches.open(cacheName).then((cache) => cache.put(e.request, copy));
-          return res;
-        })
-        .catch(() => caches.match('/aether-wing/index.html'));
-    })
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request).then((cached) => cached || caches.match('./index.html')))
   );
 });
