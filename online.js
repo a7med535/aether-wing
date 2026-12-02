@@ -1,6 +1,10 @@
 (() => {
+  if (window.__AETHER_ONLINE_JS_V2__) return;
+  window.__AETHER_ONLINE_JS_V2__ = true;
+
   const SUPABASE_URL = 'https://ndtjuagmwugczhzumwro.supabase.co';
-  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjQyNTc4NjEsImV4cCI6MjA3OTgzMzg2MX0.rU9gI2M_0kL1w8gF3vP4mQ6xR9tY2nB5cV8zA1sD4fE';
+  const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDkwNjUsImV4cCI6MjExMTcyNTA2NX0.sccB_oYJWwRApuCdipQGnuwnozTz1Rq0wZWVU9VKXro';
+  const TABLE = 'online_players';
 
   const state = {
     roomCode: '',
@@ -31,6 +35,10 @@
     return out;
   }
 
+  function normalizeCode(raw) {
+    return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  }
+
   function setStatus(msg, isError = false) {
     const statusEl = byId('online-status');
     if (!statusEl) return;
@@ -39,14 +47,18 @@
   }
 
   async function sbRequest(path, method = 'GET', body = null) {
+    const headers = {
+      'apikey': SUPABASE_ANON_KEY,
+      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json'
+    };
+    if (method === 'POST') {
+      headers['Prefer'] = 'resolution=merge-duplicates,return=representation';
+    }
+
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
       method,
-      headers: {
-        'apikey': SUPABASE_ANON_KEY,
-        'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-        'Content-Type': 'application/json',
-        'Prefer': method === 'POST' ? 'resolution=merge-duplicates,return=representation' : ''
-      },
+      headers,
       body: body ? JSON.stringify(body) : null
     });
 
@@ -75,7 +87,9 @@
       state.isAlive = true;
       state.score = 0;
       state.wave = 1;
-      await pushMyState();
+      try {
+        await pushMyState();
+      } catch (_) {}
       launchMatchUI();
     });
 
@@ -155,7 +169,7 @@
 
   async function pushMyState() {
     if (!state.roomCode || !state.playerName) return;
-    await sbRequest('online_players?on_conflict=room_code,player_name', 'POST', {
+    await sbRequest(`${TABLE}?on_conflict=room_code,player_name`, 'POST', {
       room_code: state.roomCode,
       player_name: state.playerName,
       score: Number(state.score || 0),
@@ -173,18 +187,18 @@
     const listEl = byId('online-players-list');
     try {
       const rows = await sbRequest(
-        `online_players?room_code=eq.${encodeURIComponent(state.roomCode)}&order=score.desc,id.asc`
+        `${TABLE}?room_code=eq.${encodeURIComponent(state.roomCode)}&order=score.desc,id.asc`
       );
-      state.players = rows;
-      state.opponent = rows.find(r => r.player_name !== state.playerName) || null;
+      state.players = Array.isArray(rows) ? rows : [];
+      state.opponent = state.players.find(r => r.player_name !== state.playerName) || null;
 
-      if (!state.matchStarted && rows.some(r => r.match_started)) {
+      if (!state.matchStarted && state.players.some(r => r.match_started)) {
         state.matchStarted = true;
         launchMatchUI();
       }
 
       if (listEl) {
-        listEl.innerHTML = rows.map(r => {
+        listEl.innerHTML = state.players.map(r => {
           const isMe = r.player_name === state.playerName;
           return `
             <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;margin-bottom:6px;border-radius:8px;background:${isMe ? 'rgba(56,189,248,0.16)' : 'rgba(255,255,255,0.06)'};font-size:13px;">
@@ -232,12 +246,17 @@
 
     const name = ((nameInput && nameInput.value) || localStorage.getItem('aw_pilot_name') || 'طيار').trim() || 'طيار';
     localStorage.setItem('aw_pilot_name', name);
+    if (nameInput && !nameInput.value.trim()) nameInput.value = name;
 
-    let code = ((codeInput && codeInput.value) || '').trim().toUpperCase();
-    if (isCreate || !code) {
+    let code = normalizeCode(codeInput && codeInput.value);
+    if (!code) {
+      if (!isCreate) {
+        setStatus('اكتب كود الغرفة الأول للدخول', true);
+        return;
+      }
       code = genCode();
-      if (codeInput) codeInput.value = code;
     }
+    if (codeInput) codeInput.value = code;
 
     state.roomCode = code;
     state.playerName = name;
@@ -258,7 +277,6 @@
     }
   }
 
-  // تتبع حركة الماوس أو اللمس لإرسال موقع الطائرة للمنافس
   function updatePointerRatio(clientX, clientY) {
     if (!state.roomCode) return;
     const w = window.innerWidth || 1;
