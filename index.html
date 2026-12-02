@@ -4,7 +4,7 @@
   <script>
     (() => {
       const url = new URL(window.location.href);
-      const v = '20261202_3';
+      const v = '20261202_6';
       if (url.searchParams.get('v') !== v) {
         url.searchParams.set('v', v);
         window.location.replace(url.toString());
@@ -16,200 +16,44 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta http-equiv="Expires" content="0" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Aether Wing — مواجهة أونلاين v3</title>
+  <meta name="theme-color" content="#070b16" />
+  <title>Aether Wing | السماء ٤٥</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <script data-goatcounter="https://a7med535-game.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
-      margin: 0;
-      min-height: 100vh;
-      font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
-      background: radial-gradient(circle at top, #13294b 0%, #070d19 70%);
-      color: #f1f5f9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-
-    .lobby-card {
-      width: 100%;
-      max-width: 460px;
-      background: rgba(11, 20, 38, 0.92);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 18px;
-      padding: 24px;
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
-      text-align: center;
-    }
-
-    h1 {
-      margin: 0 0 8px;
-      font-size: 1.65rem;
-      color: #38bdf8;
-    }
-
-    .subtitle {
-      margin: 0 0 20px;
-      font-size: 0.92rem;
-      color: #94a3b8;
-    }
-
-    .btn {
-      width: 100%;
-      padding: 12px 16px;
-      border: none;
-      border-radius: 10px;
-      font-size: 1rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: transform 0.12s ease, opacity 0.15s ease;
-    }
-
-    .btn:active {
-      transform: scale(0.98);
-    }
-
-    .btn-primary {
-      background: linear-gradient(135deg, #0284c7, #38bdf8);
-      color: #04101c;
-    }
-
-    .btn-secondary {
-      background: #1e293b;
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.3);
-    }
-
-    .btn-ghost {
-      background: transparent;
-      color: #94a3b8;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      margin-top: 12px;
-    }
-
-    .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 23, 0.85);
-      backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 999;
-    }
-
-    .overlay.hidden {
-      display: none;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 440px;
-      background: #0b1426;
-      border: 1px solid rgba(56, 189, 248, 0.45);
-      border-radius: 18px;
-      padding: 22px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
-    }
-
-    .modal h2 {
-      margin: 0 0 6px;
-      font-size: 1.35rem;
-      color: #38bdf8;
-    }
-
-    .field {
-      margin-bottom: 14px;
-      text-align: right;
-    }
-
-    .field label {
-      display: block;
-      margin-bottom: 6px;
-      font-size: 0.9rem;
-      color: #cbd5e1;
-    }
-
-    .field input {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(148, 163, 184, 0.35);
-      background: #0f172a;
-      color: #f8fafc;
-      font-size: 1rem;
-      outline: none;
-    }
-
-    .field input:focus {
-      border-color: #38bdf8;
-    }
-
-    .actions-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 6px;
-    }
-
-    .status-box {
-      margin-top: 14px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-      font-size: 0.9rem;
-      color: #e2e8f0;
-      text-align: center;
-    }
-
-    .info-box {
-      margin-top: 10px;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: #0f172a;
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      font-size: 0.88rem;
-      line-height: 1.6;
-      color: #cbd5e1;
-    }
-
-    #arena-screen {
+    #aw-online-arena {
       position: fixed;
       inset: 0;
       background: #050a14;
-      z-index: 1000;
+      z-index: 1200;
       display: none;
       flex-direction: column;
     }
 
-    #arena-screen.active {
+    #aw-online-arena.active {
       display: flex;
     }
 
-    .arena-hud {
+    .aw-arena-hud {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       padding: 10px 14px;
       background: rgba(11, 20, 38, 0.96);
-      border-bottom: 1px solid rgba(56, 189, 248, 0.3);
-      font-size: 0.88rem;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.35);
+      color: #f8fafc;
+      font-size: 0.9rem;
       flex-wrap: wrap;
     }
 
-    .arena-actions {
+    .aw-arena-actions {
       display: flex;
       gap: 8px;
     }
 
-    .hud-btn {
+    .aw-hud-btn {
       padding: 6px 12px;
       border-radius: 8px;
       border: 1px solid rgba(148, 163, 184, 0.35);
@@ -219,7 +63,7 @@
       cursor: pointer;
     }
 
-    #arena-canvas {
+    #aw-arena-canvas {
       flex: 1;
       width: 100%;
       display: block;
@@ -228,67 +72,209 @@
   </style>
 </head>
 <body>
-  <main class="lobby-card">
-    <h1>Aether Wing</h1>
-    <p class="subtitle">افتح نافذة الأونلاين لإنشاء غرفة أو الانضمام لصاحبك من الكمبيوتر أو الموبايل.</p>
-    <button id="btn-online" class="btn btn-primary" type="button">مواجهة أونلاين</button>
+  <canvas id="stage"></canvas>
+
+  <header id="hud" class="hidden">
+    <div class="hud-group">
+      <div class="stat-pill"><span>النقاط</span><strong id="ui-score">0</strong></div>
+      <div class="stat-pill"><span>الموجة</span><strong id="ui-wave">1</strong></div>
+      <div class="stat-pill coin-pill"><span>العملات</span><strong id="ui-coins">0</strong></div>
+    </div>
+    <div class="hud-group">
+      <div id="ui-combo" class="combo-badge hidden">x2</div>
+      <div class="stat-pill lives-pill" id="ui-lives">♥♥♥</div>
+      <button id="btn-mute" class="circle-btn" aria-label="Sound">🔊</button>
+      <button id="btn-pause" class="circle-btn" aria-label="Pause">II</button>
+    </div>
+  </header>
+
+  <div id="nova-bar-wrap" class="hidden">
+    <div class="nova-label">الـ Nova (NOVA)</div>
+    <div class="nova-track">
+      <div id="nova-fill"></div>
+    </div>
+  </div>
+
+  <div id="banner-toast" class="hidden"></div>
+
+  <main id="screen-home" class="overlay">
+    <div class="card hero-card">
+      <span class="tag" id="ui-rank">مبتدئ • طيار الإرادة</span>
+      <h1>AETHER WING</h1>
+      <p class="lead">اقترب، وخذ ولة القتال، أسرع من القوة، وهزم القادة عبر طبقات السماء.</p>
+
+      <div class="records-row">
+        <div class="record-item">
+          <small>أفضل نتيجة</small>
+          <strong id="home-best">0</strong>
+        </div>
+        <div class="record-item">
+          <small>الرصيد</small>
+          <strong id="home-coins" class="gold">0</strong>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button id="btn-start" class="btn primary">بدء اللعبة</button>
+        <button id="btn-online" type="button" class="btn secondary">مواجهة أونلاين</button>
+        <button id="btn-hangar" class="btn secondary">الهنجر والتطوير</button>
+        <button id="btn-guide" class="btn ghost">دليل القائد</button>
+      </div>
+    </div>
   </main>
 
-  <section id="screen-online" class="overlay hidden" aria-label="شاشة المواجهة الأونلاين">
-    <div class="modal">
+  <section id="screen-online" class="overlay hidden">
+    <div class="card" style="max-width:440px;width:92%;text-align:right;">
       <h2>مواجهة أونلاين</h2>
-      <p class="subtitle">أنشئ غرفة أو ادخل بكود الغرفة لتنافس لاعباً آخر لحظة بلحظة.</p>
+      <p class="sub">أنشئ غرفة أو ادخل بكود الغرفة لتنافس لاعباً آخر لحظة بلحظة.</p>
 
-      <div class="field">
-        <label for="online-name">اسم الطيار</label>
-        <input id="online-name" type="text" placeholder="مثال: أحمد" maxlength="24" />
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:13px;margin-bottom:4px;">اسم الطيار</label>
+        <input id="online-name" type="text" maxlength="18" placeholder="اكتب اسمك" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(10,16,32,0.85);color:#fff;box-sizing:border-box;" />
       </div>
 
-      <div class="field">
-        <label for="online-code">كود الغرفة</label>
-        <input id="online-code" type="text" placeholder="مثال: DUEL01" maxlength="16" style="text-transform: uppercase;" />
+      <div style="margin-bottom:12px;">
+        <label style="display:block;font-size:13px;margin-bottom:4px;">كود الغرفة</label>
+        <input id="online-code" type="text" maxlength="8" placeholder="مثال: AB3CD9 أو اتركه فارغاً" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.18);background:rgba(10,16,32,0.85);color:#fff;text-transform:uppercase;box-sizing:border-box;" />
       </div>
 
-      <div class="actions-row">
-        <button id="btn-create-room" class="btn btn-primary" type="button">إنشاء غرفة</button>
-        <button id="btn-join-room" class="btn btn-secondary" type="button">دخول غرفة</button>
+      <div style="display:flex;gap:8px;margin-bottom:10px;">
+        <button id="btn-create-room" type="button" class="btn primary" style="flex:1;">إنشاء غرفة</button>
+        <button id="btn-join-room" type="button" class="btn secondary" style="flex:1;">دخول غرفة</button>
       </div>
 
-      <div id="online-status" class="status-box">جاهز — اضغط إنشاء غرفة أو دخول غرفة</div>
-      <div id="online-player-info" class="info-box">في انتظار انضمام الخصم...</div>
-      <div id="online-active-players" class="info-box">لا يوجد لاعبون في الغرفة بعد</div>
+      <div id="online-status" style="font-size:12px;min-height:18px;margin-bottom:8px;color:#93e7ff;">الغرفة الحالية: <strong id="online-active-code">-</strong></div>
+      <div id="online-players-list" style="max-height:170px;overflow-y:auto;margin-bottom:8px;font-size:12px;"></div>
 
-      <button id="btn-close-online" class="btn btn-ghost" type="button">إغلاق</button>
+      <button id="btn-close-online" type="button" class="btn ghost" style="width:100%;margin-bottom:12px;">إغلاق</button>
     </div>
   </section>
 
-  <section id="arena-screen" aria-label="ساحة المواجهة الداخلية">
-    <div class="arena-hud">
-      <div id="arena-room-label">الغرفة: -</div>
-      <div id="arena-opponent-label">الخصم: في الانتظار...</div>
-      <div class="arena-actions">
-        <button id="btn-room-panel" class="hud-btn" type="button">بيانات الغرفة</button>
-        <button id="btn-leave-arena" class="hud-btn" type="button">خروج</button>
+  <section id="screen-hangar" class="overlay hidden">
+    <div class="card wide-card">
+      <h2>الهنجر والتطوير</h2>
+      <p class="sub">الرصيد: <strong id="hangar-coins" class="gold">0</strong> عملة</p>
+
+      <div class="skins-row" id="skins-container"></div>
+
+      <div class="upgrade-row">
+        <div>
+          <h4>النيران (Fire)</h4>
+          <small>المستوى: <span id="lvl-fire">1</span> / 15</small>
+        </div>
+        <button id="buy-fire" class="btn small primary">(50) ترقية</button>
       </div>
+
+      <div class="upgrade-row">
+        <div>
+          <h4>القوة والضرر (Power)</h4>
+          <small>المستوى: <span id="lvl-power">1</span> / 15</small>
+        </div>
+        <button id="buy-power" class="btn small primary">(75) ترقية</button>
+      </div>
+
+      <div class="upgrade-row">
+        <div>
+          <h4>الطائرات المرافقة (Drones)</h4>
+          <small>العدد: <span id="lvl-drones">0</span> / 4</small>
+        </div>
+        <button id="buy-drones" class="btn small primary">(150) شراء</button>
+      </div>
+
+      <div class="upgrade-row">
+        <div>
+          <h4>الدرع والهيكل (Hull)</h4>
+          <small>المستوى: <span id="lvl-hull">1</span> / 8</small>
+        </div>
+        <button id="buy-hull" class="btn small primary">(100) ترقية</button>
+      </div>
+
+      <div class="upgrade-row">
+        <div>
+          <h4>الـ Nova (Nova)</h4>
+          <small>المستوى: <span id="lvl-nova">1</span> / 10</small>
+        </div>
+        <button id="buy-nova" class="btn small primary">(80) ترقية</button>
+      </div>
+
+      <button id="btn-hangar-back" class="btn secondary">العودة للرئيسية</button>
     </div>
-    <canvas id="arena-canvas"></canvas>
   </section>
 
+  <section id="screen-guide" class="overlay hidden">
+    <div class="card">
+      <h2>دليل القائد</h2>
+      <ul class="guide-list">
+        <li><strong>الحركة:</strong> اسحب بإصبعك أو حرك الماوس، أو استخدم الأسهم.</li>
+        <li><strong>إطلاق النار:</strong> تلقائي، وعند امتلاء شريط الـ Nova اضغط <strong>الـ Nova</strong> أو <strong>Space</strong> لإطلاق ضربة مدمرة.</li>
+        <li><strong>التحذير:</strong> عندما يظهر خط أحمر عمودي تحت البرج، ابتعد فوراً عن مساره.</li>
+        <li><strong>الكومبو:</strong> استمر في إصابة الأعداء دون تلقي ضرر لتضاعف النقاط والعملات.</li>
+      </ul>
+      <button id="btn-guide-back" class="btn primary">فهمت</button>
+    </div>
+  </section>
+
+  <section id="screen-over" class="overlay hidden">
+    <div class="card">
+      <span class="tag danger">انتهت المهمة</span>
+      <h2>تحطمت الطائرة</h2>
+      <div class="records-row">
+        <div class="record-item">
+          <small>النتيجة</small>
+          <strong id="over-score">0</strong>
+        </div>
+        <div class="record-item">
+          <small>العملات المكتسبة</small>
+          <strong id="over-earned" class="gold">+0</strong>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-retry" class="btn primary">إعادة المهمة</button>
+        <button id="btn-over-hangar" class="btn secondary">تطوير الطائرة</button>
+        <button id="btn-over-home" class="btn ghost">القائمة الرئيسية</button>
+      </div>
+    </div>
+  </section>
+
+  <div id="touch-pad" class="hidden">
+    <div id="pad-arrows">
+      <button id="pad-left" class="pad-btn">◀</button>
+      <button id="pad-right" class="pad-btn">▶</button>
+    </div>
+    <button id="pad-nova" class="nova-btn disabled">⚡</button>
+  </div>
+
+  <section id="aw-online-arena" aria-label="ساحة المواجهة الأونلاين">
+    <div class="aw-arena-hud">
+      <div id="aw-arena-room">الغرفة: -</div>
+      <div id="aw-arena-opponent">الخصم: في الانتظار...</div>
+      <div class="aw-arena-actions">
+        <button id="aw-btn-panel" type="button" class="aw-hud-btn">بيانات الغرفة</button>
+        <button id="aw-btn-leave" type="button" class="aw-hud-btn">خروج</button>
+      </div>
+    </div>
+    <canvas id="aw-arena-canvas"></canvas>
+  </section>
+
+  <script src="game.js"></script>
+  <script src="online.js"></script>
   <script>
-    (async () => {
-      try {
-        if ('serviceWorker' in navigator) {
-          const regs = await navigator.serviceWorker.getRegistrations();
-          for (const r of regs) await r.unregister();
-        }
-        if ('caches' in window) {
-          const keys = await caches.keys();
-          for (const k of keys) await caches.delete(k);
-        }
-      } catch {}
+    (() => {
+      (async () => {
+        try {
+          if ('serviceWorker' in navigator) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            for (const r of regs) await r.unregister();
+          }
+          if ('caches' in window) {
+            const keys = await caches.keys();
+            for (const k of keys) await caches.delete(k);
+          }
+        } catch {}
+      })();
 
-      if (window.__AETHER_ONLINE_BOUND__) return;
-      window.__AETHER_ONLINE_BOUND__ = true;
+      if (window.__AETHER_ONLINE_BRIDGE__) return;
+      window.__AETHER_ONLINE_BRIDGE__ = true;
 
       const SUPABASE_URL = 'https://ndtjuagmwugczhzumwro.supabase.co';
       const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5kdGp1YWdtd3VnY3poenVtd3JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYxNDkwNjUsImV4cCI6MjExMTcyNTA2NX0.sccB_oYJWwRApuCdipQGnuwnozTz1Rq0wZWVU9VKXro';
@@ -302,12 +288,12 @@
       };
 
       const $ = id => document.getElementById(id);
-      const canvas = $('arena-canvas');
-      const ctx = canvas.getContext('2d');
+      const canvas = $('aw-arena-canvas');
+      const ctx = canvas?.getContext('2d');
 
       const state = {
         roomCode: '',
-        playerName: '',
+        playerName: localStorage.getItem('aw_pilot_name') || '',
         score: 0,
         wave: 1,
         x: 0.5,
@@ -319,34 +305,34 @@
         raf: null
       };
 
-      function setStatus(msg) {
-        const el = $('online-status');
-        if (el) el.textContent = msg;
-      }
-
-      function showOnlineScreen() {
-        const screen = $('screen-online');
-        if (screen) {
-          screen.classList.remove('hidden');
-          screen.style.display = 'flex';
+      function showModal() {
+        const s = $('screen-online');
+        if (s) {
+          s.classList.remove('hidden');
+          s.style.display = 'flex';
+        }
+        const nameInput = $('online-name');
+        if (nameInput && !nameInput.value.trim() && state.playerName) {
+          nameInput.value = state.playerName;
         }
       }
 
-      function hideOnlineScreen() {
-        const screen = $('screen-online');
-        if (screen) {
-          screen.classList.add('hidden');
-          screen.style.display = 'none';
+      function hideModal() {
+        const s = $('screen-online');
+        if (s) {
+          s.classList.add('hidden');
+          s.style.display = 'none';
         }
       }
 
-      function resizeCanvas() {
+      function resizeArena() {
         if (!canvas) return;
         canvas.width = canvas.clientWidth || window.innerWidth;
         canvas.height = canvas.clientHeight || Math.max(300, window.innerHeight - 54);
       }
 
       function drawShip(px, py, color, label, isSelf) {
+        if (!ctx || !canvas) return;
         const cx = Number(px ?? 0.5) * canvas.width;
         const cy = Number(py ?? 0.85) * canvas.height;
         ctx.save();
@@ -367,7 +353,8 @@
         ctx.restore();
       }
 
-      function startArenaLoop() {
+      function startLoop() {
+        if (!ctx || !canvas) return;
         cancelAnimationFrame(state.raf);
         const render = () => {
           ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -380,50 +367,47 @@
         render();
       }
 
-      function openArenaScreen() {
-        hideOnlineScreen();
-        const arena = $('arena-screen');
+      function openArena() {
+        hideModal();
+        const arena = $('aw-online-arena');
         if (arena) {
           arena.classList.add('active');
-          resizeCanvas();
-          startArenaLoop();
+          resizeArena();
+          startLoop();
         }
       }
 
-      function leaveArenaScreen() {
+      function leaveArena() {
         clearInterval(state.timer);
         cancelAnimationFrame(state.raf);
-        const arena = $('arena-screen');
+        const arena = $('aw-online-arena');
         if (arena) arena.classList.remove('active');
-        showOnlineScreen();
+        showModal();
       }
 
-      function renderPlayers(rows) {
+      function setOnlineStatus(html, color = '#93e7ff') {
+        const el = $('online-status');
+        if (!el) return;
+        el.style.color = color;
+        el.innerHTML = html;
+      }
+
+      function renderList(rows) {
         state.players = Array.isArray(rows) ? rows : [];
-        const activeBox = $('online-active-players');
-        const playerBox = $('online-player-info');
+        const list = $('online-players-list');
         const others = state.players.filter(r => r.player_name !== state.playerName);
 
-        if (activeBox) {
-          activeBox.innerHTML = state.players.length
-            ? state.players.map(r => `<div>• <b>${r.player_name}</b> — نقاط: ${r.score ?? 0} — موجة: ${r.wave ?? 1}</div>`).join('')
-            : 'لا يوجد لاعبون في الغرفة بعد';
+        if (list) {
+          list.innerHTML = state.players.length
+            ? state.players.map(r => `<div style="display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.06);margin-bottom:6px;"><span>${r.player_name}</span><strong>${r.room_code} • ${r.score ?? 0}</strong></div>`).join('')
+            : '';
         }
 
-        if (playerBox) {
-          if (others.length) {
-            const opp = others[0];
-            playerBox.innerHTML = `الخصم: <b>${opp.player_name}</b> | النقاط: <b>${opp.score ?? 0}</b> | الحالة: <b>${opp.is_alive ? 'حي' : 'خارج'}</b>`;
-          } else {
-            playerBox.textContent = 'في انتظار انضمام الخصم...';
-          }
+        if ($('aw-arena-room')) {
+          $('aw-arena-room').textContent = `الغرفة: ${state.roomCode || '-'}`;
         }
-
-        if ($('arena-room-label')) {
-          $('arena-room-label').textContent = `الغرفة: ${state.roomCode || '-'}`;
-        }
-        if ($('arena-opponent-label')) {
-          $('arena-opponent-label').textContent = others.length
+        if ($('aw-arena-opponent')) {
+          $('aw-arena-opponent').textContent = others.length
             ? `الخصم: ${others[0].player_name} (${others[0].score ?? 0} نقطة)`
             : 'الخصم: في الانتظار...';
         }
@@ -453,7 +437,7 @@
 
           if (!postRes.ok) {
             const errText = await postRes.text();
-            setStatus(`خطأ إرسال (${postRes.status}): ${errText}`);
+            setOnlineStatus(`خطأ إرسال (${postRes.status}): ${errText}`, '#fca5a5');
             return false;
           }
 
@@ -462,17 +446,18 @@
             { headers }
           );
           const rows = getRes.ok ? await getRes.json() : [];
-          renderPlayers(rows);
+          renderList(rows);
 
           const hasOpponent = rows.some(r => r.player_name !== state.playerName);
-          setStatus(
+          setOnlineStatus(
             hasOpponent
-              ? `غرفة ${state.roomCode} نشطة — الخصم متصل (${rows.length} لاعبين)`
-              : `غرفة ${state.roomCode} جاهزة — بانتظار الخصم...`
+              ? `الغرفة الحالية: <strong id="online-active-code">${state.roomCode}</strong> — الخصم متصل (${rows.length})`
+              : `الغرفة الحالية: <strong id="online-active-code">${state.roomCode}</strong> — بانتظار الخصم...`,
+            '#7dd3fc'
           );
           return true;
         } catch {
-          setStatus('تعذر الاتصال بالخادم حالياً');
+          setOnlineStatus('تعذر الاتصال بالخادم حالياً', '#fca5a5');
           return false;
         }
       }
@@ -480,7 +465,6 @@
       async function enterRoom(isCreate) {
         const nameInput = $('online-name');
         const codeInput = $('online-code');
-
         const name = (nameInput?.value || '').trim() || `طيار_${Math.floor(100 + Math.random() * 900)}`;
         let code = (codeInput?.value || '').trim().toUpperCase();
 
@@ -488,56 +472,57 @@
           code = 'RM' + Math.random().toString(36).substring(2, 6).toUpperCase();
         }
         if (!code) {
-          setStatus('اكتب كود الغرفة الأول أو اضغط إنشاء غرفة');
+          setOnlineStatus('اكتب كود الغرفة الأول أو اضغط إنشاء غرفة', '#ffb6b6');
           return;
         }
 
+        localStorage.setItem('aw_pilot_name', name);
         if (nameInput) nameInput.value = name;
         if (codeInput) codeInput.value = code;
 
         state.roomCode = code;
         state.playerName = name;
         state.matchStarted = true;
-        state.players = [{ player_name: name, x: state.x, y: state.y, score: state.score, wave: state.wave, is_alive: true }];
+        state.players = [{ player_name: name, room_code: code, x: state.x, y: state.y, score: state.score, wave: state.wave, is_alive: true }];
 
-        setStatus(isCreate ? `جاري إنشاء الغرفة ${code}...` : `جاري الدخول للغرفة ${code}...`);
+        setOnlineStatus(`جاري فتح الغرفة <strong id="online-active-code">${code}</strong>...`, '#7dd3fc');
         const ok = await syncRoom();
         if (!ok) return;
 
-        openArenaScreen();
+        openArena();
         clearInterval(state.timer);
         state.timer = setInterval(syncRoom, 1500);
       }
 
       function handlePointer(clientX, clientY) {
+        if (!canvas) return;
         const rect = canvas.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
         state.x = Math.min(0.92, Math.max(0.08, (clientX - rect.left) / rect.width));
         state.y = Math.min(0.92, Math.max(0.15, (clientY - rect.top) / rect.height));
       }
 
-      canvas.addEventListener('pointerdown', e => handlePointer(e.clientX, e.clientY));
-      canvas.addEventListener('pointermove', e => {
+      canvas?.addEventListener('pointerdown', e => handlePointer(e.clientX, e.clientY));
+      canvas?.addEventListener('pointermove', e => {
         if (e.buttons === 1 || e.pointerType === 'touch') {
           handlePointer(e.clientX, e.clientY);
         }
       });
-      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('resize', resizeArena);
 
-      function bindEvents() {
-        $('btn-online')?.addEventListener('click', showOnlineScreen);
+      function bindBridge() {
+        $('btn-online')?.addEventListener('click', showModal);
         $('btn-create-room')?.addEventListener('click', () => enterRoom(true));
         $('btn-join-room')?.addEventListener('click', () => enterRoom(false));
-        $('btn-close-online')?.addEventListener('click', hideOnlineScreen);
-        $('btn-room-panel')?.addEventListener('click', showOnlineScreen);
-        $('btn-leave-arena')?.addEventListener('click', leaveArenaScreen);
-        setStatus('جاهز — اضغط إنشاء غرفة أو دخول غرفة');
+        $('btn-close-online')?.addEventListener('click', hideModal);
+        $('aw-btn-panel')?.addEventListener('click', showModal);
+        $('aw-btn-leave')?.addEventListener('click', leaveArena);
       }
 
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bindEvents);
+        document.addEventListener('DOMContentLoaded', bindBridge);
       } else {
-        bindEvents();
+        bindBridge();
       }
 
       window.AetherOnline = {
