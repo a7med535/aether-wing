@@ -12,6 +12,7 @@
     matchStarted: false,
     isAlive: true,
     score: 0,
+    level: 1,
     wave: 1,
     xRatio: 0.5,
     yRatio: 0.85,
@@ -39,6 +40,13 @@
 
   function normalizeCode(raw) {
     return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  }
+
+  function parseWaveNumber(text) {
+    const raw = String(text || '').trim();
+    const firstPart = raw.split('/')[0];
+    const num = Number(firstPart.replace(/[^\d]/g, ''));
+    return num > 0 ? num : 1;
   }
 
   function setStatus(msg, isError = false) {
@@ -148,6 +156,7 @@
         state.matchStarted = true;
         state.isAlive = true;
         state.score = 0;
+        state.level = 1;
         state.wave = 1;
         state.myDeathReported = false;
         state.resultShown = false;
@@ -192,6 +201,7 @@
           return;
         }
         state.score = 0;
+        state.level = 1;
         state.wave = 1;
         state.isAlive = true;
         state.matchStarted = true;
@@ -232,6 +242,7 @@
     const me = {
       name: state.playerName || 'أنت',
       score: Number(state.score || 0),
+      level: Number(state.level || 1),
       wave: Number(state.wave || 1),
       alive: Boolean(state.isAlive)
     };
@@ -351,7 +362,7 @@
     if (detailEl) detailEl.textContent = j.detail;
     if (boardEl) {
       boardEl.innerHTML =
-        `<div><b>${j.me.name} (أنت):</b> ${j.me.score} نقطة • موجة ${j.me.wave} • ${j.me.alive ? 'حي' : 'خسر/مات'}</div>` +
+        `<div><b>${j.me.name} (أنت):</b> ${j.me.score} نقطة • ليفل ${j.me.level} • موجة ${j.me.wave} • ${j.me.alive ? 'حي' : 'خسر/مات'}</div>` +
         (j.opp
           ? `<div><b>${j.opp.name} (المنافس):</b> ${j.opp.score} نقطة • موجة ${j.opp.wave} • ${j.opp.alive ? 'حي' : 'خسر/مات'}</div>`
           : '<div>لا يوجد منافس في الغرفة</div>');
@@ -389,10 +400,12 @@
       state.players = Array.isArray(rows) ? rows : [];
       state.opponent = state.players.find(r => r.player_name !== state.playerName) || null;
 
-      if (!state.matchStarted && state.players.some(r => r.match_started)) {
+      const onlineModalVisible = Boolean(byId('screen-online') && !byId('screen-online').classList.contains('hidden'));
+      if (!state.matchStarted && onlineModalVisible && state.players.some(r => r.match_started)) {
         state.matchStarted = true;
         state.isAlive = true;
         state.score = 0;
+        state.level = 1;
         state.wave = 1;
         state.myDeathReported = false;
         state.resultShown = false;
@@ -432,12 +445,14 @@
       }
 
       const scoreEl = byId('ui-score');
+      const levelEl = byId('ui-level');
       const waveEl = byId('ui-wave');
       const overEl = byId('screen-over');
       const livesEl = byId('ui-lives');
 
       if (scoreEl) state.score = Number(scoreEl.textContent.replace(/[^\d]/g, '') || 0);
-      if (waveEl) state.wave = Number(waveEl.textContent.replace(/[^\d]/g, '') || 1);
+      if (levelEl) state.level = Number(levelEl.textContent.replace(/[^\d]/g, '') || 1);
+      if (waveEl) state.wave = parseWaveNumber(waveEl.textContent);
 
       const overVisible = Boolean(overEl && !overEl.classList.contains('hidden'));
       const noLives = Boolean(livesEl && livesEl.textContent.trim().length === 0);
@@ -486,6 +501,7 @@
     state.matchStarted = false;
     state.isAlive = true;
     state.score = 0;
+    state.level = 1;
     state.wave = 1;
     state.myDeathReported = false;
     state.resultShown = false;

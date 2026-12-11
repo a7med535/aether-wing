@@ -3,6 +3,8 @@
   const ctx = canvas.getContext('2d');
 
   const STORAGE_KEY = 'aether_wing_save_v3';
+  const WAVES_PER_LEVEL = 3;
+
   const SKINS = [
     { id: 'cyan', name: 'السماوي', body: '#38bdf8', wing: '#0284c7', cost: 0 },
     { id: 'crimson', name: 'الناري', body: '#fb7185', wing: '#e11d48', cost: 120 },
@@ -10,11 +12,20 @@
     { id: 'royal', name: 'الملكي', body: '#fbbf24', wing: '#d97706', cost: 350 }
   ];
 
+  const BOSS_NAMES = [
+    'مدمرة الفجر',
+    'حارس العاصفة',
+    'قائد الكسوف',
+    'تنين النجوم',
+    'إمبراطور الفراغ'
+  ];
+
   const LIMITS = { fire: 15, power: 15, drones: 4, hull: 8, nova: 10 };
 
   const defaultSave = {
     bestScore: 0,
     coins: 0,
+    highestLevel: 1,
     selectedSkin: 'cyan',
     unlockedSkins: ['cyan'],
     upgrades: { fire: 1, power: 1, drones: 0, hull: 1, nova: 1 }
@@ -30,6 +41,7 @@
       return {
         bestScore: Number(p.bestScore) || 0,
         coins: Number(p.coins) || 0,
+        highestLevel: Math.max(1, Number(p.highestLevel) || 1),
         selectedSkin: SKINS.some(s => s.id === p.selectedSkin) ? p.selectedSkin : 'cyan',
         unlockedSkins: Array.isArray(p.unlockedSkins) ? p.unlockedSkins : ['cyan'],
         upgrades: {
@@ -46,16 +58,23 @@
   }
 
   function persistSave() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(saveData));
+    } catch {}
   }
 
   const dom = {
     hud: document.getElementById('hud'),
+    bossWrap: document.getElementById('boss-hud-wrap'),
+    bossName: document.getElementById('ui-boss-name'),
+    bossHpText: document.getElementById('ui-boss-hp-text'),
+    bossHpFill: document.getElementById('boss-hp-fill'),
     novaWrap: document.getElementById('nova-bar-wrap'),
     novaFill: document.getElementById('nova-fill'),
     toast: document.getElementById('banner-toast'),
     rank: document.getElementById('ui-rank'),
     score: document.getElementById('ui-score'),
+    level: document.getElementById('ui-level'),
     wave: document.getElementById('ui-wave'),
     coins: document.getElementById('ui-coins'),
     lives: document.getElementById('ui-lives'),
@@ -63,6 +82,11 @@
     home: document.getElementById('screen-home'),
     hangar: document.getElementById('screen-hangar'),
     guide: document.getElementById('screen-guide'),
+    levelClear: document.getElementById('screen-level-clear'),
+    clearTitle: document.getElementById('clear-title'),
+    clearNextLevel: document.getElementById('clear-next-level'),
+    clearScore: document.getElementById('clear-score'),
+    clearBonus: document.getElementById('clear-bonus'),
     over: document.getElementById('screen-over'),
     homeBest: document.getElementById('home-best'),
     homeCoins: document.getElementById('home-coins'),
@@ -82,11 +106,14 @@
   const state = {
     active: false,
     paused: false,
+    levelClearOpen: false,
     score: 0,
     runCoins: 0,
+    level: 1,
     wave: 1,
     waveKills: 0,
-    waveTarget: 8,
+    waveTarget: 7,
+    bossSpawnedForLevel: false,
     lives: 3,
     maxLives: 3,
     combo: 0,
@@ -128,15 +155,17 @@
     ensureCtx() {
       if (!this.ctx) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
         this.ctx = new AudioContext();
       }
-      if (this.ctx.state === 'suspended') this.ctx.resume();
+      if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
     }
 
     tone(f1, f2, duration, gainVal, type = 'sine') {
       if (this.muted) return;
       try {
         this.ensureCtx();
+        if (!this.ctx) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         const now = this.ctx.currentTime;
@@ -159,7 +188,7 @@
       if (this.bgmTimer) return;
       const notes = [110, 110, 146.83, 130.81, 110, 164.81, 146.83, 98];
       this.bgmTimer = setInterval(() => {
-        if (!state.active || state.paused || this.muted) return;
+        if (!state.active || state.paused || state.levelClearOpen || this.muted) return;
         const freq = notes[this.step % notes.length];
         this.tone(freq, freq * 0.98, 0.22, 0.035, 'triangle');
         this.step++;
@@ -172,6 +201,7 @@
     pickup() { this.tone(440, 1120, 0.2, 0.15, 'sine'); }
     coin() { this.tone(980, 1340, 0.08, 0.09, 'sine'); }
     nova() { this.tone(220, 45, 0.75, 0.32, 'sawtooth'); }
+    levelUp() { this.tone(523.25, 1046.5, 0.35, 0.18, 'triangle'); }
   }
 
   const sfx = new SoundEngine();
@@ -192,11 +222,16 @@
   let floaters = [];
   let boss = null;
 
+  function getOverallWaveNumber() {
+    return (state.level - 1) * WAVES_PER_LEVEL + state.wave;
+  }
+
   function getDifficultyFactor() {
     const u = saveData.upgrades;
-    const gearScore = (u.power - 1) * 0.42 + (u.fire - 1) * 0.28 + u.drones * 0.55;
-    const waveScore = (state.wave - 1) * 0.55 + Math.pow(state.wave - 1, 1.35) * 0.18;
-    return 1 + waveScore + gearScore;
+    const gearScore = (u.power - 1) * 0.35 + (u.fire - 1) * 0.24 + u.drones * 0.45;
+    const levelScore = (state.level - 1) * 0.75 + Math.pow(state.level - 1, 1.3) * 0.25;
+    const waveScore = (state.wave - 1) * 0.25;
+    return 1 + levelScore + waveScore + gearScore;
   }
 
   function getDroneOffsets(count) {
@@ -220,9 +255,10 @@
   }
 
   function showToast(text) {
+    if (!dom.toast) return;
     dom.toast.textContent = text;
     dom.toast.classList.remove('hidden');
-    state.toastTimer = 2.0;
+    state.toastTimer = 2.1;
   }
 
   function addFloater(x, y, text, color = '#ffffff') {
@@ -232,13 +268,14 @@
   function createEnemy() {
     const r = Math.random();
     let kind = 'scout';
-    if (r > 0.78 && (state.wave >= 2 || saveData.upgrades.power >= 3)) kind = 'dreadnought';
-    else if (r > 0.60 && state.wave >= 2) kind = 'bomber';
+    if (r > 0.78 && (state.level >= 2 || state.wave >= 2)) kind = 'dreadnought';
+    else if (r > 0.60 && (state.level >= 1 && state.wave >= 2)) kind = 'bomber';
     else if (r > 0.40) kind = 'sniper';
     else if (r > 0.20) kind = 'interceptor';
 
     const scale = getDifficultyFactor();
-    const speedBonus = Math.min(180, (state.wave - 1) * 14 + saveData.upgrades.fire * 4);
+    const overallWave = getOverallWaveNumber();
+    const speedBonus = Math.min(190, (state.level - 1) * 18 + (state.wave - 1) * 8);
 
     const table = {
       scout: { rad: 19, hp: Math.ceil(3.5 * scale), spd: 155 + speedBonus, pts: 15, color: '#f43f5e' },
@@ -260,7 +297,7 @@
       color: table.color,
       flash: 0,
       phase: Math.random() * Math.PI * 2,
-      timer: Math.max(0.75, 1.8 - state.wave * 0.08),
+      timer: Math.max(0.7, 1.8 - overallWave * 0.05),
       locking: false
     };
   }
@@ -279,7 +316,7 @@
       r: rad,
       hp,
       maxHp: hp,
-      vy: 105 + Math.random() * 75 + state.wave * 6,
+      vy: 105 + Math.random() * 75 + state.level * 8,
       rot: 0,
       vrot: (Math.random() - 0.5) * 2.2,
       flash: 0,
@@ -288,23 +325,29 @@
   }
 
   function spawnBoss() {
+    state.bossSpawnedForLevel = true;
     const scale = getDifficultyFactor();
-    const hp = Math.ceil(190 * scale);
+    const hp = Math.ceil((175 + (state.level - 1) * 85) * Math.max(1, scale * 0.72));
+    const name = BOSS_NAMES[(state.level - 1) % BOSS_NAMES.length];
+
     boss = {
+      name,
       x: width * 0.5,
       y: 120,
-      w: 162,
-      h: 72,
+      w: 168,
+      h: 74,
       hp,
       maxHp: hp,
-      vx: Math.min(340, 175 + state.wave * 10),
-      shotTimer: 1.0,
+      vx: Math.min(360, 175 + state.level * 18),
+      shotTimer: 0.9,
       laserState: 'idle',
-      laserTimer: 3.0,
+      laserTimer: 2.8,
       laserX: width * 0.5,
       pattern: 0
     };
-    showToast('⚠️ تحذير: مدرعة قائد الأسطول!');
+
+    showToast(`⚠️ زعيم الليفل ${state.level}: ${name}!`);
+    syncHud();
   }
 
   function burst(x, y, color, count = 14) {
@@ -325,7 +368,7 @@
     if (guaranteedCoin || Math.random() < 0.54) {
       drops.push({ x, y, vy: 150, type: 'coin', r: 11, color: '#fbbf24' });
     }
-    if (Math.random() < 0.15) {
+    if (Math.random() < 0.16) {
       const pool = ['triple', 'shield', 'repair'];
       const type = pool[Math.floor(Math.random() * pool.length)];
       const colors = { triple: '#c084fc', shield: '#38bdf8', repair: '#4ade80' };
@@ -334,7 +377,7 @@
   }
 
   function triggerNova() {
-    if (!state.active || state.paused || state.novaCharge < 100) return;
+    if (!state.active || state.paused || state.levelClearOpen || state.novaCharge < 100) return;
     state.novaCharge = 0;
     state.novaWaveRadius = 20;
     state.shake = 22;
@@ -342,7 +385,7 @@
     syncHud();
 
     enemyShots = [];
-    const novaDmg = Math.ceil((22 + saveData.upgrades.power * 8) * (1 + (state.wave - 1) * 0.25));
+    const novaDmg = Math.ceil((24 + saveData.upgrades.power * 8) * (1 + (state.level - 1) * 0.25));
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -365,6 +408,7 @@
       burst(boss.x, boss.y, '#c084fc', 30);
     }
     addFloater(ship.x, ship.y - 50, 'NOVA BLAST!', '#c084fc');
+    syncHud();
   }
 
   function getRankTitle(best) {
@@ -436,7 +480,8 @@
 
   function syncHud() {
     dom.score.textContent = state.score;
-    dom.wave.textContent = state.wave;
+    if (dom.level) dom.level.textContent = state.level;
+    dom.wave.textContent = `${state.wave}/${WAVES_PER_LEVEL}`;
     dom.coins.textContent = saveData.coins + state.runCoins;
     dom.lives.textContent = state.lives > 5 ? `♥×${state.lives}` : '♥'.repeat(Math.max(0, state.lives));
 
@@ -450,6 +495,38 @@
     } else {
       dom.combo.classList.add('hidden');
     }
+
+    if (dom.bossWrap) {
+      if (boss && state.active && !state.levelClearOpen) {
+        const hpRatio = Math.max(0, boss.hp / boss.maxHp);
+        dom.bossWrap.classList.remove('hidden');
+        if (dom.bossName) dom.bossName.textContent = boss.name;
+        if (dom.bossHpText) dom.bossHpText.textContent = `${Math.ceil(hpRatio * 100)}%`;
+        if (dom.bossHpFill) dom.bossHpFill.style.width = `${hpRatio * 100}%`;
+      } else {
+        dom.bossWrap.classList.add('hidden');
+      }
+    }
+  }
+
+  function setupLevel(levelNum, announceText = '') {
+    state.level = levelNum;
+    state.wave = 1;
+    state.waveKills = 0;
+    state.waveTarget = 6 + levelNum * 2;
+    state.bossSpawnedForLevel = false;
+    boss = null;
+    enemyShots = [];
+
+    const initialFleet = Math.min(9, 5 + Math.floor(levelNum / 2));
+    enemies = Array.from({ length: initialFleet }, () => createEnemy());
+
+    if (announceText) {
+      showToast(announceText);
+    } else {
+      showToast(`الليفل ${state.level} — الموجة 1`);
+    }
+    syncHud();
   }
 
   function startRun() {
@@ -457,11 +534,9 @@
     sfx.startMusic();
     state.active = true;
     state.paused = false;
+    state.levelClearOpen = false;
     state.score = 0;
     state.runCoins = 0;
-    state.wave = 1;
-    state.waveKills = 0;
-    state.waveTarget = 8;
     state.maxLives = 2 + saveData.upgrades.hull;
     state.lives = state.maxLives;
     state.combo = 0;
@@ -483,29 +558,70 @@
     drops = [];
     sparks = [];
     floaters = [];
-    boss = null;
-
-    const initialFleet = Math.min(8, 5 + Math.floor((saveData.upgrades.power + saveData.upgrades.fire) / 8));
-    enemies = Array.from({ length: initialFleet }, () => createEnemy());
 
     dom.home.classList.add('hidden');
     dom.hangar.classList.add('hidden');
     dom.guide.classList.add('hidden');
+    if (dom.levelClear) dom.levelClear.classList.add('hidden');
     dom.over.classList.add('hidden');
     dom.hud.classList.remove('hidden');
     dom.novaWrap.classList.remove('hidden');
     dom.touchPad.classList.remove('hidden');
     dom.btnPause.textContent = '⏸';
-    showToast('الموجة 1 — اشتباك!');
+
+    setupLevel(1, 'الليفل 1 — انطلاق المهمة!');
+  }
+
+  function openLevelClearScreen() {
+    const clearedLevel = state.level;
+    const nextLevel = clearedLevel + 1;
+    const bonusCoins = 35 + clearedLevel * 20;
+    const bonusScore = 250 * clearedLevel;
+
+    state.levelClearOpen = true;
+    state.score += bonusScore;
+    state.runCoins += bonusCoins;
+
+    saveData.highestLevel = Math.max(saveData.highestLevel || 1, nextLevel);
+    if (state.score > saveData.bestScore) {
+      saveData.bestScore = state.score;
+    }
+    persistSave();
+    refreshMenus();
     syncHud();
+
+    sfx.levelUp();
+
+    if (dom.levelClear) {
+      if (dom.clearTitle) dom.clearTitle.textContent = `كسبت الليفل ${clearedLevel}!`;
+      if (dom.clearNextLevel) dom.clearNextLevel.textContent = `الليفل ${nextLevel}`;
+      if (dom.clearScore) dom.clearScore.textContent = state.score;
+      if (dom.clearBonus) dom.clearBonus.textContent = `+${bonusCoins} 🪙`;
+      dom.levelClear.classList.remove('hidden');
+    } else {
+      setupLevel(nextLevel, `كسبت الليفل ${clearedLevel}! صعدت إلى الليفل ${nextLevel}`);
+      state.levelClearOpen = false;
+    }
+  }
+
+  function advanceToNextLevel() {
+    const nextLevel = state.level + 1;
+    if (dom.levelClear) dom.levelClear.classList.add('hidden');
+    state.levelClearOpen = false;
+    state.paused = false;
+    ship.shieldTimer = 2.0;
+    setupLevel(nextLevel, `الليفل ${nextLevel} — استعد للقتال!`);
   }
 
   function finishRun() {
     state.active = false;
+    state.levelClearOpen = false;
     dom.hud.classList.add('hidden');
+    if (dom.bossWrap) dom.bossWrap.classList.add('hidden');
     dom.novaWrap.classList.add('hidden');
     dom.touchPad.classList.add('hidden');
     dom.toast.classList.add('hidden');
+    if (dom.levelClear) dom.levelClear.classList.add('hidden');
 
     saveData.coins += state.runCoins;
     if (state.score > saveData.bestScore) {
@@ -532,17 +648,19 @@
   }
 
   function progressWave() {
-    state.waveKills += 1;
-    if (!boss && state.waveKills >= state.waveTarget) {
-      state.wave += 1;
-      state.waveKills = 0;
-      state.waveTarget = 8 + state.wave * 3;
-      if (enemies.length < 11) enemies.push(createEnemy());
+    if (boss || state.bossSpawnedForLevel || state.levelClearOpen) return;
 
-      if (state.wave % 4 === 0) {
-        spawnBoss();
+    state.waveKills += 1;
+    if (state.waveKills >= state.waveTarget) {
+      state.waveKills = 0;
+
+      if (state.wave < WAVES_PER_LEVEL) {
+        state.wave += 1;
+        state.waveTarget = 6 + state.level * 2 + (state.wave - 1) * 2;
+        if (enemies.length < 11) enemies.push(createEnemy());
+        showToast(`الليفل ${state.level} — الموجة ${state.wave}`);
       } else {
-        showToast(`الموجة ${state.wave} — أسطول مدرّع!`);
+        spawnBoss();
       }
     }
     syncHud();
@@ -550,18 +668,18 @@
 
   function update(dt) {
     for (const s of stars) {
-      s.y += (60 + state.wave * 6) * s.z * dt;
+      s.y += (60 + getOverallWaveNumber() * 5) * s.z * dt;
       if (s.y > height) {
         s.y = 0;
         s.x = Math.random() * width;
       }
     }
 
-    if (!state.active || state.paused) return;
+    if (!state.active || state.paused || state.levelClearOpen) return;
 
     if (state.toastTimer > 0) {
       state.toastTimer -= dt;
-      if (state.toastTimer <= 0) dom.toast.classList.add('hidden');
+      if (state.toastTimer <= 0 && dom.toast) dom.toast.classList.add('hidden');
     }
 
     if (state.novaWaveRadius > 0) {
@@ -682,24 +800,24 @@
       boss.laserTimer -= dt;
       if (boss.laserState === 'idle' && boss.laserTimer <= 0) {
         boss.laserState = 'warn';
-        boss.laserTimer = 0.95;
+        boss.laserTimer = 0.9;
         boss.laserX = ship.x;
       } else if (boss.laserState === 'warn' && boss.laserTimer <= 0) {
         boss.laserState = 'fire';
-        boss.laserTimer = 0.75;
+        boss.laserTimer = 0.7;
         sfx.nova();
       } else if (boss.laserState === 'fire') {
         if (Math.abs(ship.x - boss.laserX) < 28) hurtShip();
         if (boss.laserTimer <= 0) {
           boss.laserState = 'idle';
-          boss.laserTimer = 3.6;
+          boss.laserTimer = Math.max(1.8, 3.4 - state.level * 0.15);
         }
       }
 
       boss.shotTimer -= dt;
       if (boss.shotTimer <= 0) {
         boss.pattern = (boss.pattern + 1) % 3;
-        const shotSpd = Math.min(480, 310 + state.wave * 10);
+        const shotSpd = Math.min(490, 310 + state.level * 16);
         if (boss.pattern === 0) {
           for (const dx of [-60, -25, 0, 25, 60]) {
             enemyShots.push({ x: boss.x + dx, y: boss.y + 30, vx: dx * 1.4, vy: shotSpd, r: 7 });
@@ -711,7 +829,7 @@
           enemyShots.push({ x: boss.x - 45, y: boss.y + 30, vx: 0, vy: shotSpd + 20, r: 8 });
           enemyShots.push({ x: boss.x + 45, y: boss.y + 30, vx: 0, vy: shotSpd + 20, r: 8 });
         }
-        boss.shotTimer = Math.max(0.45, 1.15 - state.wave * 0.04);
+        boss.shotTimer = Math.max(0.42, 1.1 - state.level * 0.06);
       }
 
       for (let i = bullets.length - 1; i >= 0; i--) {
@@ -721,15 +839,20 @@
           boss.hp -= b.dmg;
           sfx.hit();
           burst(b.x, b.y, '#fb923c', 4);
+          syncHud();
+
           if (boss.hp <= 0) {
             sfx.boom();
-            state.shake = 20;
-            burst(boss.x, boss.y, '#f43f5e', 45);
-            state.score += 500;
-            state.runCoins += 55;
-            addFloater(boss.x, boss.y, '+500 BOSS!', '#fbbf24');
+            state.shake = 22;
+            burst(boss.x, boss.y, '#f43f5e', 48);
+            const bossPts = 500 * state.level;
+            const bossCoins = 45 + state.level * 15;
+            state.score += bossPts;
+            state.runCoins += bossCoins;
+            addFloater(boss.x, boss.y, `+${bossPts} LEVEL CLEAR!`, '#fbbf24');
             boss = null;
-            progressWave();
+            enemyShots = [];
+            openLevelClearScreen();
             break;
           }
         }
@@ -737,7 +860,7 @@
     }
 
     const novaGain = 5 + saveData.upgrades.nova * 2.2;
-    const enemyShotSpd = Math.min(440, 285 + state.wave * 10);
+    const enemyShotSpd = Math.min(450, 285 + state.level * 14);
 
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
@@ -753,7 +876,7 @@
         if (e.timer <= 0) {
           const ang = Math.atan2(ship.y - e.y, ship.x - e.x);
           enemyShots.push({ x: e.x, y: e.y + 15, vx: Math.cos(ang) * enemyShotSpd, vy: Math.sin(ang) * enemyShotSpd, r: 6 });
-          e.timer = Math.max(1.0, 1.9 - state.wave * 0.06);
+          e.timer = Math.max(0.95, 1.85 - state.level * 0.08);
         }
       } else if (e.kind === 'dreadnought') {
         e.y += e.speed * dt;
@@ -761,7 +884,7 @@
         if (e.timer <= 0) {
           enemyShots.push({ x: e.x - 14, y: e.y + 18, vx: -40, vy: enemyShotSpd * 0.9, r: 6 });
           enemyShots.push({ x: e.x + 14, y: e.y + 18, vx: 40, vy: enemyShotSpd * 0.9, r: 6 });
-          e.timer = Math.max(1.2, 2.2 - state.wave * 0.06);
+          e.timer = Math.max(1.1, 2.15 - state.level * 0.08);
         }
       } else if (e.kind === 'bomber') {
         if (!e.locking && e.y > height * 0.25) {
@@ -861,6 +984,39 @@
     }
   }
 
+  function renderOpponentIfOnline() {
+    const online = window.AetherOnline;
+    if (!online || !online.roomCode || !online.matchStarted || !online.opponent || !online.opponent.is_alive) {
+      return;
+    }
+
+    const ox = (online.opponent.x ?? 0.5) * width;
+    const oy = (online.opponent.y ?? 0.82) * height;
+
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    ctx.fillStyle = '#fb7185';
+    ctx.beginPath();
+    ctx.moveTo(0, -22);
+    ctx.lineTo(18, 16);
+    ctx.lineTo(0, 9);
+    ctx.lineTo(-18, 16);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe4e6';
+    ctx.fillText(online.opponent.player_name || 'منافس', 0, -30);
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.save();
     if (state.shake > 0.5) {
@@ -955,6 +1111,8 @@
     ctx.ellipse(0, -3, 4.5, 10, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+
+    renderOpponentIfOnline();
 
     for (const b of bullets) {
       ctx.fillStyle = b.color || '#4ade80';
@@ -1073,19 +1231,29 @@
   document.getElementById('btn-start').addEventListener('click', startRun);
   document.getElementById('btn-retry').addEventListener('click', startRun);
 
+  const btnNextLevel = document.getElementById('btn-next-level');
+  if (btnNextLevel) btnNextLevel.addEventListener('click', advanceToNextLevel);
+
   const openHangar = () => {
     refreshMenus();
     dom.home.classList.add('hidden');
+    if (dom.levelClear) dom.levelClear.classList.add('hidden');
     dom.over.classList.add('hidden');
     dom.hangar.classList.remove('hidden');
   };
 
   document.getElementById('btn-hangar').addEventListener('click', openHangar);
   document.getElementById('btn-over-hangar').addEventListener('click', openHangar);
+  const btnClearHangar = document.getElementById('btn-clear-hangar');
+  if (btnClearHangar) btnClearHangar.addEventListener('click', openHangar);
 
   document.getElementById('btn-hangar-back').addEventListener('click', () => {
     dom.hangar.classList.add('hidden');
-    dom.home.classList.remove('hidden');
+    if (state.active && state.levelClearOpen && dom.levelClear) {
+      dom.levelClear.classList.remove('hidden');
+    } else {
+      dom.home.classList.remove('hidden');
+    }
   });
 
   document.getElementById('btn-guide').addEventListener('click', () => {
@@ -1126,7 +1294,7 @@
   });
 
   dom.btnPause.addEventListener('click', () => {
-    if (!state.active) return;
+    if (!state.active || state.levelClearOpen) return;
     state.paused = !state.paused;
     dom.btnPause.textContent = state.paused ? '▶' : '⏸';
   });
@@ -1149,12 +1317,12 @@
   dom.padNova.addEventListener('click', triggerNova);
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (!state.active || state.paused) return;
+    if (!state.active || state.paused || state.levelClearOpen) return;
     input.pointerDown = true;
     ship.x = e.clientX;
   });
   canvas.addEventListener('pointermove', (e) => {
-    if (!state.active || state.paused) return;
+    if (!state.active || state.paused || state.levelClearOpen) return;
     if (input.pointerDown || e.pointerType === 'mouse') {
       ship.x = e.clientX;
     }
@@ -1168,49 +1336,4 @@
   initBackdrop();
   refreshMenus();
   requestAnimationFrame(frame);
-})();
-(() => {
-  const stage = document.getElementById('stage');
-  if (!stage) return;
-  const ctx = stage.getContext('2d');
-  if (!ctx) return;
-
-  function drawOpponent() {
-    const online = window.AetherOnline;
-    if (!online || !online.roomCode || !online.matchStarted || !online.opponent || !online.opponent.is_alive) {
-      requestAnimationFrame(drawOpponent);
-      return;
-    }
-
-    const ox = (online.opponent.x ?? 0.5) * stage.width;
-    const oy = (online.opponent.y ?? 0.82) * stage.height;
-
-    ctx.save();
-    ctx.translate(ox, oy);
-
-    // رسم مقاتلة المنافس بلون وردي/برتقالي مميز
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath();
-    ctx.moveTo(0, -22);
-    ctx.lineTo(18, 16);
-    ctx.lineTo(0, 9);
-    ctx.lineTo(-18, 16);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // اسم المنافس فوق طائرته
-    ctx.font = 'bold 12px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#ffe4e6';
-    ctx.fillText(online.opponent.player_name || 'منافس', 0, -30);
-
-    ctx.restore();
-    requestAnimationFrame(drawOpponent);
-  }
-
-  requestAnimationFrame(drawOpponent);
 })();

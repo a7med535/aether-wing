@@ -15,6 +15,7 @@
   <header id="hud" class="hidden">
     <div class="hud-group">
       <div class="stat-pill"><span>النقاط</span><strong id="ui-score">0</strong></div>
+      <div class="stat-pill"><span>الليفل</span><strong id="ui-level">1</strong></div>
       <div class="stat-pill"><span>الموجة</span><strong id="ui-wave">1</strong></div>
       <div class="stat-pill coin-pill"><span>العملات</span><strong id="ui-coins">0</strong></div>
     </div>
@@ -25,6 +26,13 @@
       <button id="btn-pause" class="circle-btn" aria-label="Pause">II</button>
     </div>
   </header>
+
+  <div id="boss-hud-wrap" class="hidden">
+    <div class="boss-label"><span id="ui-boss-name">قائد القطاع</span> • <span id="ui-boss-hp-text">100%</span></div>
+    <div class="boss-track">
+      <div id="boss-hp-fill" style="width:100%;"></div>
+    </div>
+  </div>
 
   <div id="nova-bar-wrap" class="hidden">
     <div class="nova-label">الـ Nova (NOVA)</div>
@@ -149,6 +157,28 @@
         <li><strong>الكومبو:</strong> استمر في إصابة الأعداء دون تلقي ضرر لتضاعف النقاط والعملات.</li>
       </ul>
       <button id="btn-guide-back" class="btn primary">فهمت</button>
+    </div>
+  </section>
+
+  <section id="screen-level-clear" class="overlay hidden">
+    <div class="card">
+      <span class="tag">تم تأمين القطاع</span>
+      <h2 id="clear-title">كسبت الليفل 1!</h2>
+      <p class="sub">هزمت زعيم الليفل وصعدت إلى <strong id="clear-next-level">الليفل 2</strong></p>
+      <div class="records-row">
+        <div class="record-item">
+          <small>النقاط الحالية</small>
+          <strong id="clear-score">0</strong>
+        </div>
+        <div class="record-item">
+          <small>مكافأة الليفل</small>
+          <strong id="clear-bonus" class="gold">+0</strong>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="btn-next-level" class="btn primary">الانتقال لليفل التالي</button>
+        <button id="btn-clear-hangar" class="btn secondary">الهنجر والتطوير</button>
+      </div>
     </div>
   </section>
 
