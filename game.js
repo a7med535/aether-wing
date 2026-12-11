@@ -89,6 +89,7 @@
     clearBonus: document.getElementById('clear-bonus'),
     over: document.getElementById('screen-over'),
     homeBest: document.getElementById('home-best'),
+    homeLevel: document.getElementById('home-level'),
     homeCoins: document.getElementById('home-coins'),
     hangarCoins: document.getElementById('hangar-coins'),
     skinsBox: document.getElementById('skins-container'),
@@ -452,6 +453,7 @@
   function refreshMenus() {
     dom.rank.textContent = getRankTitle(saveData.bestScore);
     dom.homeBest.textContent = saveData.bestScore;
+    if (dom.homeLevel) dom.homeLevel.textContent = saveData.highestLevel || 1;
     dom.homeCoins.textContent = saveData.coins;
     dom.hangarCoins.textContent = saveData.coins;
     renderSkins();
@@ -510,15 +512,21 @@
   }
 
   function setupLevel(levelNum, announceText = '') {
-    state.level = levelNum;
+    state.level = Math.max(1, Number(levelNum) || 1);
+    if (state.level > (saveData.highestLevel || 1)) {
+      saveData.highestLevel = state.level;
+      persistSave();
+      refreshMenus();
+    }
+
     state.wave = 1;
     state.waveKills = 0;
-    state.waveTarget = 6 + levelNum * 2;
+    state.waveTarget = 6 + state.level * 2;
     state.bossSpawnedForLevel = false;
     boss = null;
     enemyShots = [];
 
-    const initialFleet = Math.min(9, 5 + Math.floor(levelNum / 2));
+    const initialFleet = Math.min(9, 5 + Math.floor(state.level / 2));
     enemies = Array.from({ length: initialFleet }, () => createEnemy());
 
     if (announceText) {
@@ -569,7 +577,9 @@
     dom.touchPad.classList.remove('hidden');
     dom.btnPause.textContent = '⏸';
 
-    setupLevel(1, 'الليفل 1 — انطلاق المهمة!');
+    const isOnlineBattle = Boolean(window.AetherOnline && window.AetherOnline.roomCode && window.AetherOnline.matchStarted);
+    const startLevel = isOnlineBattle ? 1 : Math.max(1, Number(saveData.highestLevel) || 1);
+    setupLevel(startLevel, startLevel > 1 ? `استئناف من الليفل ${startLevel}!` : 'الليفل 1 — انطلاق المهمة!');
   }
 
   function openLevelClearScreen() {
